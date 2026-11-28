@@ -46,6 +46,7 @@ public final class OverlayWidgetService extends Service {
 
     private static final long POLL_MS = 400L;
     private static final int GRID_STEP_DP = 16;
+    private static final int GRID_INSET_DP = 2;
     private static final int WIDGET_GAP_DP = 8;
     private static final int NEIGHBOR_SNAP_DISTANCE_DP = 24;
     private static final int GLASS_NEIGHBOR_SNAP_DISTANCE_DP = 36;
@@ -134,7 +135,7 @@ public final class OverlayWidgetService extends Service {
                 boolean apps = WidgetsCommon.SIZE_APPS.equals(spec.key);
                 boolean pinned = Prefs.overlayPinned(OverlayWidgetService.this, spec.key);
                 boolean visible = (pinned || state.launcher)
-                        && (!state.appList || (apps && pinned))
+                        && (!state.appList || pinned && (apps || WidgetsCommon.SIZE_REAL_RANGE.equals(spec.key)))
                         && (!apps || AppsOverlay.hasVisible(OverlayWidgetService.this));
                 if (lockScreen && WidgetsCommon.SIZE_SPEED.equals(spec.key)) {
                     visible = Prefs.speedOnLockScreen(OverlayWidgetService.this);
@@ -341,7 +342,10 @@ public final class OverlayWidgetService extends Service {
             boolean largeSpeed = speed && Prefs.overlaySpeedCells(this) > 2;
             boolean apps = WidgetsCommon.SIZE_APPS.equals(spec.key);
             boolean glass = WidgetAppearance.usesGlass(this);
-            Size base = glass ? tileSize(spec) : apps ? AppsOverlay.sizeDp(this) : legacySize(spec);
+            boolean floatingRange = isFloatingRange(spec);
+            boolean vertical = Prefs.overlayVertical(this, spec.key)
+                    || Prefs.overlayCells(this, spec.key) != Prefs.OverlayCells.DEFAULT;
+            Size base = glass || vertical ? tileSize(spec) : apps ? AppsOverlay.sizeDp(this) : legacySize(spec);
             float scale;
             if (Prefs.widgetsGlobalSize(this)) {
                 scale = Prefs.overlayGlobalSizePct(this) / 100f;
@@ -356,14 +360,14 @@ public final class OverlayWidgetService extends Service {
             int maxHeight = Math.max(1, metrics.heightPixels - dp(16));
             int width;
             int height;
-            if (tilePitch > 0) {
+            if (tilePitch > 0 && !floatingRange) {
                 // Reserve one gutter per grid line, including between neighboring tiles.
                 int gap = tileGap();
                 width = base.getWidth() / WidgetGrid.UNIT_DP * tilePitch - gap;
                 height = base.getHeight() / WidgetGrid.UNIT_DP * tilePitch - gap;
                 scale = tilePitch / (WidgetGrid.UNIT_DP * density());
             } else {
-                if (glass || largeSpeed) {
+                if (glass || vertical || largeSpeed) {
                     scale = Math.min(scale, Math.min(maxWidth / (base.getWidth() * density()),
                             maxHeight / (base.getHeight() * density())));
                 }
@@ -371,14 +375,19 @@ public final class OverlayWidgetService extends Service {
                 height = Math.min(maxHeight, Math.max(1, Math.round(base.getHeight() * density() * scale)));
             }
 
+            int gridInset = placement == Prefs.OverlayPlacement.GRID
+                    ? Math.min(dp(GRID_INSET_DP), (Math.min(width, height) - 1) / 2) : 0;
+            container.setPadding(gridInset, gridInset, gridInset, gridInset);
+            int contentWidth = width - gridInset * 2;
+            int contentHeight = height - gridInset * 2;
             View content;
             if (speed) {
                 spec.speedView = new SpeedOverlayView(this);
                 content = spec.speedView.view();
                 spec.speedView.update(this, WidgetsCommon.readSpeed(this), WidgetsCommon.readTripKm(this));
             } else {
-                content = OverlayWidgetViews.create(this, spec.key, scale);
-                OverlayWidgetViews.update(content, spec.key, width);
+                content = OverlayWidgetViews.create(this, spec.key, scale, contentWidth, contentHeight);
+                OverlayWidgetViews.update(content, spec.key, contentWidth);
             }
             container.addView(content, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -392,12 +401,12 @@ public final class OverlayWidgetService extends Service {
             lp.gravity = Gravity.TOP | Gravity.START;
             lp.x = Prefs.overlayX(this, spec.key, spec.defaultX);
             lp.y = Prefs.overlayY(this, spec.key, spec.defaultY);
-            if (glass || apps || largeSpeed || WidgetsCommon.SIZE_REAL_RANGE.equals(spec.key)) {
+            if (glass || vertical || apps || largeSpeed || WidgetsCommon.SIZE_REAL_RANGE.equals(spec.key)) {
                 lp.x = Math.max(0, Math.min(metrics.widthPixels - width, lp.x));
                 lp.y = Math.max(0, Math.min(metrics.heightPixels - height, lp.y));
             }
-            if (placement == Prefs.OverlayPlacement.GRID) {
-                snapToGrid(lp);
+            if (!floatingRange && placement == Prefs.OverlayPlacement.GRID) {
+                snapToGrid(spec, lp);
             }
             container.setAlpha(1f);
 
@@ -431,7 +440,7 @@ public final class OverlayWidgetService extends Service {
             int inset = gap;
             int columnWidth = 0;
             for (OverlaySpec spec : specs) {
-                if (spec.view == null || spec.params == null) continue;
+                if (spec.view == null || spec.params == null || isFloatingRange(spec)) continue;
                 WindowManager.LayoutParams lp = spec.params;
                 if (Prefs.overlayCorner(this, spec.key) != corner) continue;
                 if (used > gap && used + lp.height > height - gap) {
@@ -459,12 +468,14 @@ public final class OverlayWidgetService extends Service {
     }
 
     private Size tileSize(OverlaySpec spec) {
+        Prefs.OverlayCells format = Prefs.overlayCells(this, spec.key);
+        if (format != Prefs.OverlayCells.DEFAULT) return FullCellWidget.size(this, spec.key, format);
         if (WidgetsCommon.SIZE_SPEED.equals(spec.key)) {
             int cells = Prefs.overlaySpeedCells(this);
             return WidgetGrid.cells(cells, cells);
         }
         return WidgetsCommon.SIZE_APPS.equals(spec.key)
-                ? AppsOverlay.sizeDp(this) : WidgetGrid.size(this, WidgetCatalog.layout(spec.key));
+                ? AppsOverlay.sizeDp(this) : WidgetGrid.size(this, WidgetCatalog.overlayLayout(this, spec.key));
     }
 
     private int resolveTilePitch() {
@@ -479,7 +490,7 @@ public final class OverlayWidgetService extends Service {
         int maxHeight = Math.max(1, metrics.heightPixels - dp(16));
         int pitch = Math.round(WidgetGrid.UNIT_DP * density() * WidgetGrid.scale(this));
         for (OverlaySpec spec : specs) {
-            if (!Prefs.overlayEnabled(this, spec.key)) continue;
+            if (!Prefs.overlayEnabled(this, spec.key) || isFloatingRange(spec)) continue;
             if (WidgetsCommon.SIZE_CLIMATE.equals(spec.key) && !Prefs.climateEnabled(this)) continue;
             Size size = tileSize(spec);
             pitch = Math.min(pitch, (maxWidth + gap) / (size.getWidth() / WidgetGrid.UNIT_DP));
@@ -493,17 +504,20 @@ public final class OverlayWidgetService extends Service {
         return tilePitch > 0 ? Math.min(gap, tilePitch - 1) : gap;
     }
 
-    private void snapToGrid(WindowManager.LayoutParams lp) {
+    private void snapToGrid(OverlaySpec dragged, WindowManager.LayoutParams lp) {
         DisplayMetrics metrics = getResources().getDisplayMetrics();
         int step = tilePitch > 0 ? tilePitch : Math.max(1, dp(GRID_STEP_DP));
-        lp.x = gridCoordinate(lp.x, metrics.widthPixels - lp.width, step);
-        lp.y = gridCoordinate(lp.y, metrics.heightPixels - lp.height, step);
-    }
-
-    private static int gridCoordinate(int position, int max, int step) {
-        int nearest = Math.round(Math.max(0, position) / (float) step);
-        int lastVisible = Math.max(0, max) / step;
-        return Math.min(nearest, lastVisible) * step;
+        List<Rect> occupied = new ArrayList<>();
+        for (OverlaySpec spec : specs) {
+            if (spec == dragged || spec.view == null || spec.params == null || isFloatingRange(spec)
+                    || spec.view.getVisibility() != View.VISIBLE) continue;
+            WindowManager.LayoutParams other = spec.params;
+            occupied.add(new Rect(other.x, other.y, other.x + other.width, other.y + other.height));
+        }
+        Rect target = OverlayGridSnap.find(new Rect(lp.x, lp.y, lp.x + lp.width, lp.y + lp.height),
+                occupied, metrics.widthPixels, metrics.heightPixels, step);
+        lp.x = target.left;
+        lp.y = target.top;
     }
 
     private void update(OverlaySpec spec) {
@@ -512,7 +526,8 @@ public final class OverlayWidgetService extends Service {
             if (WidgetsCommon.SIZE_SPEED.equals(spec.key) && spec.speedView != null) {
                 spec.speedView.update(this, WidgetsCommon.readSpeed(this), WidgetsCommon.readTripKm(this));
             } else {
-                OverlayWidgetViews.update(spec.content, spec.key, spec.params.width);
+                int contentWidth = spec.params.width - spec.view.getPaddingLeft() - spec.view.getPaddingRight();
+                OverlayWidgetViews.update(spec.content, spec.key, contentWidth);
             }
             spec.view.setAlpha(1f);
         } catch (Throwable t) {
@@ -551,7 +566,8 @@ public final class OverlayWidgetService extends Service {
 
     private void bindDrag(OverlaySpec spec, FrameLayout container, View content,
                           WindowManager.LayoutParams lp) {
-        final boolean locked = Prefs.overlayLock(this);
+        final boolean floatingRange = isFloatingRange(spec);
+        final boolean locked = Prefs.overlayLock(this) && !floatingRange;
         final boolean lockWidget = WidgetsCommon.SIZE_LOCK.equals(spec.key);
         final View button = switch (spec.key) {
             case WidgetsCommon.SIZE_POWER_OFF -> content.findViewById(R.id.chip_power_off);
@@ -570,7 +586,7 @@ public final class OverlayWidgetService extends Service {
                 body.setClickable(false);
             }
             drag = content;
-        } else if (drag == null || drag.getVisibility() != View.VISIBLE) {
+        } else if (floatingRange || drag == null || drag.getVisibility() != View.VISIBLE) {
             drag = content;
         }
         View.OnTouchListener listener = new View.OnTouchListener() {
@@ -599,6 +615,11 @@ public final class OverlayWidgetService extends Service {
                             spec.dragging = true;
                             lp.x = startX + Math.round(dx);
                             lp.y = startY + Math.round(dy);
+                            if (floatingRange) {
+                                DisplayMetrics screen = getResources().getDisplayMetrics();
+                                lp.x = Math.max(0, Math.min(screen.widthPixels - lp.width, lp.x));
+                                lp.y = Math.max(0, Math.min(screen.heightPixels - lp.height, lp.y));
+                            }
                             try {
                                 windowManager.updateViewLayout(container, lp);
                             } catch (Throwable ignored) {
@@ -609,7 +630,11 @@ public final class OverlayWidgetService extends Service {
                     case MotionEvent.ACTION_CANCEL:
                         spec.dragging = false;
                         if (moved && !locked) {
-                            placeAfterDrag(spec, container, lp);
+                            if (floatingRange) {
+                                Prefs.setOverlayPos(OverlayWidgetService.this, spec.key, lp.x, lp.y);
+                            } else {
+                                placeAfterDrag(spec, container, lp);
+                            }
                         } else if (!moved && event.getActionMasked() == MotionEvent.ACTION_UP) {
                             if (lockWidget) {
                                 openLockScreen();
@@ -638,6 +663,10 @@ public final class OverlayWidgetService extends Service {
         }
     }
 
+    private boolean isFloatingRange(OverlaySpec spec) {
+        return WidgetsCommon.SIZE_REAL_RANGE.equals(spec.key) && Prefs.overlayPinned(this, spec.key);
+    }
+
     private void placeAfterDrag(OverlaySpec spec, View container, WindowManager.LayoutParams lp) {
         Prefs.OverlayPlacement placement = Prefs.overlayPlacement(this);
         if (placement == Prefs.OverlayPlacement.CORNERS) {
@@ -649,7 +678,7 @@ public final class OverlayWidgetService extends Service {
             return;
         }
         if (placement == Prefs.OverlayPlacement.GRID || placement == Prefs.OverlayPlacement.NEIGHBORS) {
-            if (placement == Prefs.OverlayPlacement.GRID) snapToGrid(lp);
+            if (placement == Prefs.OverlayPlacement.GRID) snapToGrid(spec, lp);
             else snapToNeighbor(spec, lp);
             try {
                 windowManager.updateViewLayout(container, lp);
