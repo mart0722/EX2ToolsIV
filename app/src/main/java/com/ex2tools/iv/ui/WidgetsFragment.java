@@ -611,7 +611,10 @@ public final class WidgetsFragment extends Fragment {
             save.accept(pct);
             scaleHandler.removeCallbacks(applyGlassScale);
             scaleHandler.postDelayed(applyGlassScale, 200);
-        }, () -> {});
+        }, () -> {
+            scaleHandler.removeCallbacks(applyGlassScale);
+            refreshGlassScale();
+        });
     }
 
     private void refreshGlassScale() {
@@ -619,7 +622,6 @@ public final class WidgetsFragment extends Fragment {
         Context c = requireContext();
         refreshSpeed();
         ClockWidgetProvider.refreshAll(c);
-        OverlayWidgetService.restart(c);
         WidgetUpdateService.sync(c);
     }
 

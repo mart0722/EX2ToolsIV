@@ -36,7 +36,6 @@
             <ImageView
                 android:id="@+id/img_vent_mode"
                 style="@style/WgClimateIcon"
-                android:maxHeight="38dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/wg_ic_vent_face" />
 
@@ -80,7 +79,6 @@
             <ImageView
                 android:id="@+id/img_recirc_v"
                 style="@style/WgClimateIcon"
-                android:maxHeight="22dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/wg_ic_recirc" />
 
