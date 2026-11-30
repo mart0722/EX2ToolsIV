@@ -12,6 +12,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -45,6 +46,13 @@ final class OverlayWidgetViews {
             R.id.dot_fan_5, R.id.dot_fan_6, R.id.dot_fan_7
     };
 
+    private static final int[] STANDARD_ICONS = {
+            R.id.img_lock, R.id.img_drive_mode, R.id.img_regen_level,
+            R.id.img_drive_eco, R.id.img_drive_comfort, R.id.img_drive_sport,
+            R.id.img_regen_low, R.id.img_regen_mid, R.id.img_regen_high,
+            R.id.img_fan_title, R.id.img_temp_title, R.id.img_vent_title, R.id.img_heating_title
+    };
+
     private OverlayWidgetViews() {
     }
 
@@ -58,7 +66,9 @@ final class OverlayWidgetViews {
         View root = LayoutInflater.from(theme).inflate(layout(c, key), null);
         Prefs.OverlayCells format = Prefs.overlayCells(c, key);
         if (format != Prefs.OverlayCells.DEFAULT) {
-            FullCellWidget.arrange((android.widget.FrameLayout) root, key, format);
+            FullCellWidget.arrange((android.widget.FrameLayout) root, key, format, width, height);
+        } else if (!WidgetAppearance.usesGlass(c)) {
+            scaleStandardIcons(root);
         }
         visibility(root, R.id.widget_vent_fan_row, WidgetsCommon.SIZE_VENT_FAN.equals(key)
                 ? View.VISIBLE : View.GONE);
@@ -68,6 +78,19 @@ final class OverlayWidgetViews {
             bindClicks(c, root, key);
         }
         return root;
+    }
+
+    private static void scaleStandardIcons(View root) {
+        float scale = Prefs.glassWidgetIconSizePct(root.getContext()) / 100f;
+        if (scale == 1f) return;
+        for (int id : STANDARD_ICONS) {
+            ImageView icon = root.findViewById(id);
+            if (icon == null) continue;
+            ViewGroup.LayoutParams size = icon.getLayoutParams();
+            size.width = Math.round(size.width * scale);
+            size.height = Math.round(size.height * scale);
+            icon.setLayoutParams(size);
+        }
     }
 
     static void update(View root, String key, int width) {
@@ -819,16 +842,14 @@ final class OverlayWidgetViews {
         TextView secondControl = root.findViewById(second);
         firstControl.setBackgroundResource(background);
         secondControl.setBackgroundResource(background);
-        if (WidgetAppearance.usesGlass(c)) {
-            int base = switch (key) {
-                case WidgetsCommon.SIZE_CLIMATE -> 22;
-                case WidgetsCommon.SIZE_FAN, WidgetsCommon.SIZE_TEMP, WidgetsCommon.SIZE_VENT_FAN -> 26;
-                default -> 24;
-            };
-            float size = base * Prefs.glassWidgetIconSizePct(c) / 100f;
-            firstControl.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
-            secondControl.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
-        }
+        int base = switch (key) {
+            case WidgetsCommon.SIZE_CLIMATE -> 22;
+            case WidgetsCommon.SIZE_FAN, WidgetsCommon.SIZE_TEMP, WidgetsCommon.SIZE_VENT_FAN -> 26;
+            default -> 24;
+        };
+        float size = base * Prefs.glassWidgetIconSizePct(c) / 100f;
+        firstControl.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
+        secondControl.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
     }
 
     private static void ventChip(ClimateWidgetIcons icons, View root, boolean transparent,

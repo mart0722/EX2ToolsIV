@@ -41,7 +41,7 @@ final class FullCellWidget {
         return format == Prefs.OverlayCells.COLUMN ? WidgetGrid.cells(1, count) : WidgetGrid.cells(count, 1);
     }
 
-    static void arrange(FrameLayout root, String key, Prefs.OverlayCells format) {
+    static void arrange(FrameLayout root, String key, Prefs.OverlayCells format, int width, int height) {
         Context c = root.getContext();
         boolean column = format == Prefs.OverlayCells.COLUMN;
         LinearLayout strip = new LinearLayout(c);
@@ -49,7 +49,12 @@ final class FullCellWidget {
         strip.setBaselineAligned(false);
         float density = c.getResources().getDisplayMetrics().density;
         int gap = Math.round(5 * density);
-        int iconSize = Math.round(44 * density * Prefs.glassWidgetIconSizePct(c) / 100f);
+        Size footprint = size(c, key, format);
+        int cellWidth = width / (footprint.getWidth() / WidgetGrid.UNIT_DP);
+        int cellHeight = height / (footprint.getHeight() / WidgetGrid.UNIT_DP);
+        int available = Math.max(1, Math.min(cellWidth, cellHeight) - 2 * gap);
+        int requested = Math.round(44 * density * Prefs.glassWidgetIconSizePct(c) / 100f);
+        int iconSize = Math.min(requested, available);
         int[] ids = WidgetsCommon.SIZE_HEATING.equals(key) ? HEATING : AIRFLOW;
         for (int id : ids) {
             LinearLayout chip = root.findViewById(id);
