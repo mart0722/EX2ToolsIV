@@ -5,6 +5,8 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -22,13 +24,17 @@ import com.ex2tools.iv.ui.FlymePress;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
- * Small built-in APK picker for head units without a system file manager.
- * It browses readable storage roots with java.io.File and only shows
- * directories and .apk files.
+ * Small built-in file picker for head units without a system file manager.
+ * It browses readable storage roots with java.io.File and shows directories
+ * plus installable files (.apk, .xapk, .apks, .apkm). The search action scans
+ * the whole readable storage tree and lists every installable file it finds.
  */
 public final class ApkPickerDialog {
 
@@ -47,20 +53,24 @@ public final class ApkPickerDialog {
     private final TextView internalView;
     private final TextView usbView;
     private final TextView upView;
+    private final TextView searchView;
     private final File storageRoot;
     private final File internalDir;
     private final File usbDir;
     private final FileAdapter adapter;
-    private final String extension;
+    private final Set<String> extensions;
     private final int fileIconRes;
     private final int fileMetaRes;
+    private final Handler main = new Handler(Looper.getMainLooper());
     private File current;
+    private boolean searchMode;
+    private volatile boolean searching;
 
-    private ApkPickerDialog(Context context, Listener listener, String extension,
+    private ApkPickerDialog(Context context, Listener listener, Set<String> extensions,
                             int titleRes, int emptyRes, int fileIconRes, int fileMetaRes) {
         this.context = context;
         this.listener = listener;
-        this.extension = extension;
+        this.extensions = extensions;
         this.fileIconRes = fileIconRes;
         this.fileMetaRes = fileMetaRes;
         this.storageRoot = new File("/storage");
@@ -92,6 +102,7 @@ public final class ApkPickerDialog {
         internalView = dialog.findViewById(R.id.pickerInternal);
         usbView = dialog.findViewById(R.id.pickerUsb);
         upView = dialog.findViewById(R.id.pickerUp);
+        searchView = dialog.findViewById(R.id.pickerSearch);
         TextView cancelView = dialog.findViewById(R.id.pickerCancel);
         ListView listView = dialog.findViewById(R.id.pickerList);
 
@@ -110,13 +121,19 @@ public final class ApkPickerDialog {
         FlymePress.bind(internalView);
         FlymePress.bind(usbView);
         FlymePress.bind(upView);
+        FlymePress.bind(searchView);
         FlymePress.bind(cancelView);
 
         internalView.setOnClickListener(v -> open(internalDir));
         upView.setOnClickListener(v -> {
-            File parent = current.getParentFile();
+            if (searchMode) {
+                open(internalDir);
+                return;
+            }
+            File parent = current == null ? null : current.getParentFile();
             if (parent != null) open(parent);
         });
+        searchView.setOnClickListener(v -> search());
         cancelView.setOnClickListener(v -> dialog.dismiss());
 
         if (usbDir == null) {
@@ -129,7 +146,16 @@ public final class ApkPickerDialog {
     }
 
     public static void show(Context context, Listener listener) {
-        new ApkPickerDialog(context, listener, APK_EXT,
+        showInstallable(context, listener);
+    }
+
+    public static void showInstallable(Context context, Listener listener) {
+        Set<String> extensions = new HashSet<>();
+        extensions.add(".apk");
+        extensions.add(".xapk");
+        extensions.add(".apks");
+        extensions.add(".apkm");
+        new ApkPickerDialog(context, listener, extensions,
                 R.string.apps_picker_title,
                 R.string.apps_picker_empty,
                 R.drawable.ic_apps,
@@ -137,7 +163,9 @@ public final class ApkPickerDialog {
     }
 
     public static void showWav(Context context, Listener listener) {
-        new ApkPickerDialog(context, listener, WAV_EXT,
+        Set<String> extensions = new HashSet<>();
+        extensions.add(WAV_EXT);
+        new ApkPickerDialog(context, listener, extensions,
                 R.string.sounds_picker_title,
                 R.string.sounds_picker_empty,
                 R.drawable.ic_widget_volume,
@@ -164,7 +192,9 @@ public final class ApkPickerDialog {
         }
 
         current = dir;
+        searchMode = false;
         pathView.setText(dir.getAbsolutePath());
+        emptyView.setText(R.string.apps_picker_empty);
 
         List<File> items = new ArrayList<>();
         if (files != null) {
@@ -193,7 +223,76 @@ public final class ApkPickerDialog {
     }
 
     private boolean isAccepted(File file) {
-        return file.getName().toLowerCase(Locale.ROOT).endsWith(extension);
+        String name = file.getName().toLowerCase(Locale.ROOT);
+        for (String extension : extensions) {
+            if (name.endsWith(extension)) return true;
+        }
+        return false;
+    }
+
+    private void search() {
+        if (searching) return;
+        searching = true;
+        searchMode = true;
+        FlymePress.setEnabled(searchView, false);
+        pathView.setText(R.string.apps_picker_searching);
+        emptyView.setText(R.string.apps_picker_searching);
+        adapter.setItems(Collections.emptyList());
+
+        new Thread(() -> {
+            List<File> found = new ArrayList<>();
+            Set<String> seen = new HashSet<>();
+            long deadline = System.currentTimeMillis() + 15_000L;
+            collect(internalDir, 0, found, seen, deadline);
+            collect(usbDir, 0, found, seen, deadline);
+            collect(storageRoot, 0, found, seen, deadline);
+            Collections.sort(found, (a, b) ->
+                    a.getAbsolutePath().compareToIgnoreCase(b.getAbsolutePath()));
+
+            main.post(() -> {
+                searching = false;
+                FlymePress.setEnabled(searchView, true);
+                if (!dialog.isShowing()) return;
+                current = internalDir;
+                pathView.setText(context.getString(R.string.apps_picker_search_result, found.size()));
+                emptyView.setText(R.string.apps_picker_empty);
+                adapter.setItems(found);
+                FlymePress.setEnabled(upView, true);
+            });
+        }, "apk-search").start();
+    }
+
+    private void collect(File dir, int depth, List<File> out, Set<String> seen,
+                         long deadline) {
+        if (dir == null || depth > 10 || out.size() >= 1000
+                || System.currentTimeMillis() > deadline) return;
+        String path;
+        try {
+            path = dir.getCanonicalPath();
+        } catch (Throwable t) {
+            path = dir.getAbsolutePath();
+        }
+        if (!seen.add(path)) return;
+        if (path.contains("/Android/data") || path.contains("/Android/obb")) return;
+
+        File[] files;
+        try {
+            files = dir.listFiles();
+        } catch (Throwable t) {
+            return;
+        }
+        if (files == null) return;
+        for (File file : files) {
+            if (file == null) continue;
+            if (file.isDirectory()) {
+                if (!file.getName().startsWith(".") && !"self".equals(file.getName())) {
+                    collect(file, depth + 1, out, seen, deadline);
+                }
+            } else if (file.isFile() && isAccepted(file)) {
+                out.add(file);
+                if (out.size() >= 1000) return;
+            }
+        }
     }
 
     private static boolean readableDir(File dir) {

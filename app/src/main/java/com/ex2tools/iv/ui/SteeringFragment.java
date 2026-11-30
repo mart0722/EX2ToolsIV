@@ -39,6 +39,7 @@ public final class SteeringFragment extends Fragment {
     private boolean refreshRequested;
     private boolean changing;
     private boolean started;
+    private SteeringPatch.State lastState;
 
     private final BroadcastReceiver updates = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
@@ -136,6 +137,7 @@ public final class SteeringFragment extends Fragment {
     }
 
     private void render(View view, SteeringPatch.State state) {
+        lastState = state;
         TextView status = view.findViewById(R.id.steeringPatchStatus);
         status.setText(state.message());
         FlymePress.setEnabled(view.findViewById(R.id.steeringInstallPatch), state.canInstall());
@@ -157,8 +159,12 @@ public final class SteeringFragment extends Fragment {
     private void confirmChange(boolean install) {
         Context c = requireContext();
         String action = getString(install ? R.string.steering_patch_install : R.string.steering_patch_restore);
-        FlymeDialog.showConfirm(c, action,
-                getString(install ? R.string.steering_patch_confirm_install : R.string.steering_patch_confirm_restore),
+        boolean unknown = install && lastState != null
+                && lastState.message() == R.string.steering_patch_unknown;
+        int confirm = unknown ? R.string.steering_patch_confirm_unknown
+                : (install ? R.string.steering_patch_confirm_install
+                : R.string.steering_patch_confirm_restore);
+        FlymeDialog.showConfirm(c, action, getString(confirm),
                 action, getString(R.string.confirm_cancel), () -> changePatch(install));
     }
 

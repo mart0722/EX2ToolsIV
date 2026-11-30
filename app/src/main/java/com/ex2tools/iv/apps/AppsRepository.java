@@ -18,9 +18,11 @@ import com.ex2tools.iv.ReadOnly;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.reflect.Field;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -175,12 +177,18 @@ public final class AppsRepository {
     }
 
     public static void install(Context context, File apk, ApkInfo info, String mode) throws Exception {
+        install(context, apk, info, mode, false);
+    }
+
+    public static void install(Context context, File apk, ApkInfo info, String mode,
+                               boolean allowDowngrade) throws Exception {
         Context c = context.getApplicationContext();
         PackageManager pm = c.getPackageManager();
         PackageInstaller installer = pm.getPackageInstaller();
         PackageInstaller.SessionParams params =
                 new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setSize(apk.length());
+        if (allowDowngrade) requestDowngrade(params);
         try {
             params.setAppPackageName(info.packageName);
         } catch (Throwable ignored) {
@@ -217,6 +225,120 @@ public final class AppsRepository {
                 } catch (RuntimeException e) {
                     LogStore.add(c, "installer abandon failed: " + e);
                 }
+            }
+        }
+    }
+
+    public static void installSplit(Context context, SplitApkArchive pkg, String mode) throws Exception {
+        installSplit(context, pkg, mode, false);
+    }
+
+    public static void installSplit(Context context, SplitApkArchive pkg, String mode,
+                                    boolean allowDowngrade) throws Exception {
+        Context c = context.getApplicationContext();
+        PackageManager pm = c.getPackageManager();
+        PackageInstaller installer = pm.getPackageInstaller();
+        long total = 0L;
+        for (File apk : pkg.apks) total += apk.length();
+        PackageInstaller.SessionParams params =
+                new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setSize(total);
+        try {
+            params.setAppPackageName(pkg.info.packageName);
+        } catch (Throwable ignored) {
+        }
+        if (allowDowngrade) requestDowngrade(params);
+
+        int sessionId = installer.createSession(params);
+        boolean committed = false;
+        try (PackageInstaller.Session session = installer.openSession(sessionId)) {
+            int index = 0;
+            for (File apk : pkg.apks) {
+                String name = index == 0 ? "base.apk" : "split_" + index + ".apk";
+                try (InputStream in = new FileInputStream(apk);
+                     OutputStream out = session.openWrite(name, 0, apk.length())) {
+                    byte[] buffer = new byte[64 * 1024];
+                    int read;
+                    while ((read = in.read(buffer)) >= 0) {
+                        out.write(buffer, 0, read);
+                    }
+                    out.flush();
+                    session.fsync(out);
+                }
+                index++;
+            }
+
+            Intent result = new Intent(c, InstallResultReceiver.class)
+                    .setAction(Actions.APP_INSTALL_RESULT)
+                    .setData(android.net.Uri.fromParts("install-session",
+                            String.valueOf(sessionId), null))
+                    .putExtra(Actions.EXTRA_PACKAGE, pkg.info.packageName)
+                    .putExtra(Actions.EXTRA_MODE, mode);
+            PendingIntent pending = PendingIntent.getBroadcast(c, nextRequestCode(), result,
+                    pendingFlags());
+            session.commit(pending.getIntentSender());
+            committed = true;
+            LogStore.add(c, "split install requested: " + pkg.info.packageName
+                    + " v" + pkg.info.versionCode + " (" + pkg.apks.size() + " apk)");
+        } finally {
+            if (!committed) {
+                try {
+                    installer.abandonSession(sessionId);
+                } catch (RuntimeException e) {
+                    LogStore.add(c, "installer abandon failed: " + e);
+                }
+            }
+        }
+        if (committed) copyObbs(c, pkg);
+    }
+
+    /**
+     * Allows installing an APK whose versionCode is lower than the installed
+     * one. Both knobs are hidden framework APIs, so each is tried in turn.
+     */
+    private static void requestDowngrade(PackageInstaller.SessionParams params) {
+        if (Build.VERSION.SDK_INT < 29) return;
+        try {
+            params.getClass().getMethod("setRequestDowngrade", boolean.class)
+                    .invoke(params, true);
+            return;
+        } catch (Throwable ignored) {
+        }
+        try {
+            int flags = 0;
+            try {
+                Field field = params.getClass().getDeclaredField("installFlags");
+                field.setAccessible(true);
+                flags = field.getInt(params);
+            } catch (Throwable ignored) {
+            }
+            params.getClass().getMethod("setInstallFlags", int.class)
+                    .invoke(params, flags | 0x80); // INSTALL_REQUEST_DOWNGRADE
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void copyObbs(Context c, SplitApkArchive pkg) {
+        if (pkg.obbs.isEmpty()) return;
+        File root = android.os.Environment.getExternalStorageDirectory();
+        File destDir = new File(new File(new File(root, "Android"), "obb"),
+                pkg.info.packageName);
+        if (!destDir.isDirectory() && !destDir.mkdirs()) {
+            LogStore.add(c, "obb directory unavailable: " + destDir);
+            return;
+        }
+        for (SplitApkArchive.Obb obb : pkg.obbs) {
+            File dest = new File(destDir, obb.name);
+            try (InputStream in = new FileInputStream(obb.file);
+                 OutputStream out = new FileOutputStream(dest)) {
+                byte[] buffer = new byte[64 * 1024];
+                int read;
+                while ((read = in.read(buffer)) >= 0) {
+                    out.write(buffer, 0, read);
+                }
+                out.flush();
+            } catch (Throwable t) {
+                LogStore.add(c, "obb copy failed: " + obb.name + ": " + t);
             }
         }
     }
