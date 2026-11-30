@@ -10,12 +10,14 @@ import android.util.AtomicFile;
 import com.ex2tools.iv.LogStore;
 import com.ex2tools.iv.R;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Locale;
@@ -35,6 +37,8 @@ public final class SteeringPatch {
 
     private static final String ASSET_DIR = "steering";
     private static final String BACKUP_PREFIX = "GeelyAutoKeyServer-original-";
+    private static final String FORCED_BACKUP_NAME = "GeelyAutoKeyServer-forced-original.apk";
+    private static final String FORCED_HASH_NAME = "GeelyAutoKeyServer-forced-original.sha256";
 
     private record Patch(long version, String originalAsset, String originalHash,
                          String patchAsset, String patchHash) {
@@ -67,6 +71,13 @@ public final class SteeringPatch {
                     "CE2261A1EB5EFD2829FFF337332DA148240C1DAF73868D78CF18982052B7AFA4")
     };
 
+    /**
+     * Used only when the installed keyserver build is not in PATCHES.
+     * The newest bundled patch is tried first; the current APK is saved for
+     * an explicit "restore original" action before anything is replaced.
+     */
+    private static final Patch FALLBACK_PATCH = PATCHES[PATCHES.length - 1];
+
     private SteeringPatch() {
     }
 
@@ -96,13 +107,21 @@ public final class SteeringPatch {
 
             Patch patched = findPatched(installed.version(), hash);
             if (patched != null) {
+                boolean forced = hash.equalsIgnoreCase(FALLBACK_PATCH.patchHash())
+                        && !hasBackup(context, patched)
+                        && hasForcedBackup(context);
                 boolean canRestore = hasBackup(context, patched)
-                        || hasAsset(context, patched.originalAsset());
-                return new State(canRestore ? R.string.steering_patch_installed
-                        : R.string.steering_patch_missing_backup, false, canRestore, true);
+                        || hasAsset(context, patched.originalAsset())
+                        || forced;
+                int message = forced ? R.string.steering_patch_forced_installed
+                        : (canRestore ? R.string.steering_patch_installed
+                        : R.string.steering_patch_missing_backup);
+                return new State(message, false, canRestore, true);
             }
 
-            return new State(R.string.steering_patch_unsupported, false, false, false);
+            boolean canForce = FALLBACK_PATCH.hasPatch()
+                    && hasAsset(context, FALLBACK_PATCH.patchAsset());
+            return new State(R.string.steering_patch_unknown, canForce, false, false);
         } catch (PackageManager.NameNotFoundException e) {
             return new State(R.string.steering_patch_service_missing, false, false, false);
         } catch (IOException | RuntimeException e) {
@@ -118,9 +137,26 @@ public final class SteeringPatch {
         if (installed == null) throw new IOException("Keyserver APK unavailable");
         String currentHash = sha256(installed.apk());
 
-        Patch patch = install ? findOriginal(installed.version(), currentHash)
-                : findPatched(installed.version(), currentHash);
-        if (patch == null) throw new IOException("Unexpected installed keyserver APK");
+        boolean forcedInstall = false;
+        Patch patch;
+        if (install) {
+            patch = findOriginal(installed.version(), currentHash);
+            if (patch == null) {
+                if (findPatched(installed.version(), currentHash) != null) {
+                    throw new IOException("Keyserver is already patched");
+                }
+                patch = FALLBACK_PATCH;
+                forcedInstall = true;
+            }
+        } else {
+            patch = findPatched(installed.version(), currentHash);
+            if (patch == null) throw new IOException("Unexpected installed keyserver APK");
+        }
+
+        boolean forcedRestore = !install && patch == FALLBACK_PATCH
+                && !hasBackup(context, patch)
+                && hasForcedBackup(context)
+                && currentHash.equalsIgnoreCase(FALLBACK_PATCH.patchHash());
 
         AtomicFile backup = backupFile(context, patch);
         File replacement;
@@ -129,7 +165,11 @@ public final class SteeringPatch {
             if (!patch.hasPatch() || !hasAsset(context, patch.patchAsset())) {
                 throw new IOException("Patch APK is not bundled");
             }
-            if (!hasBackup(context, patch)) {
+            if (forcedInstall) {
+                saveForcedBackup(context, installed.apk());
+                LogStore.add(context, "keyserver: forced patch, original saved ("
+                        + installed.version() + ")");
+            } else if (!hasBackup(context, patch)) {
                 saveBackup(context, patch, installed.apk());
             }
             replacement = File.createTempFile("keyserver-patch-", ".apk", context.getCacheDir());
@@ -137,6 +177,13 @@ public final class SteeringPatch {
             copyAsset(context, patch.patchAsset(), replacement);
             if (!patch.patchHash().equalsIgnoreCase(sha256(replacement))) {
                 throw new IOException("Unexpected replacement APK checksum");
+            }
+        } else if (forcedRestore) {
+            LogStore.add(context, "keyserver: restoring forced original backup");
+            replacement = forcedBackupFile(context);
+            String expected = readForcedBackupHash(context);
+            if (expected == null || !expected.equalsIgnoreCase(sha256(replacement))) {
+                throw new IOException("Forced original keyserver backup is missing");
             }
         } else {
             if (hasBackup(context, patch)) {
@@ -155,9 +202,12 @@ public final class SteeringPatch {
 
         try {
             ApkInfo info = AppsRepository.inspect(context, replacement);
-            if (!PACKAGE.equals(info.packageName) || info.versionCode != patch.version()
-                    || !info.installed || info.installedVersionCode != patch.version()
-                    || "?".equals(info.signer) || !info.signer.equals(info.installedSigner)) {
+            boolean exactVersion = info.versionCode == patch.version()
+                    && info.installed && info.installedVersionCode == patch.version();
+            boolean knownSigner = validSigner(info.signer) && validSigner(info.installedSigner)
+                    && info.signer.equals(info.installedSigner);
+            if (!PACKAGE.equals(info.packageName) || !knownSigner
+                    || (!forcedInstall && !forcedRestore && !exactVersion)) {
                 throw new IOException("Unexpected keyserver package, version or certificate");
             }
 
@@ -167,10 +217,15 @@ public final class SteeringPatch {
                 throw new IOException("The keyserver APK changed while preparing installation");
             }
 
-            AppsRepository.install(context, replacement, info, install ? INSTALL : RESTORE);
+            AppsRepository.install(context, replacement, info, install ? INSTALL : RESTORE,
+                    forcedInstall || forcedRestore);
         } finally {
             if (temporary) replacement.delete();
         }
+    }
+
+    private static boolean validSigner(String signer) {
+        return signer != null && !signer.isEmpty() && !"—".equals(signer);
     }
 
     private static Patch findOriginal(long version, String hash) {
@@ -243,6 +298,64 @@ public final class SteeringPatch {
         backup.finishWrite(out);
         if (!hasBackup(context, patch)) {
             throw new IOException("Original APK backup could not be verified");
+        }
+    }
+
+    private static File forcedBackupFile(Context context) {
+        return new File(context.getFilesDir(), FORCED_BACKUP_NAME);
+    }
+
+    private static File forcedHashFile(Context context) {
+        return new File(context.getFilesDir(), FORCED_HASH_NAME);
+    }
+
+    private static void saveForcedBackup(Context context, File installed) throws IOException {
+        AtomicFile apk = new AtomicFile(forcedBackupFile(context));
+        FileOutputStream out = apk.startWrite();
+        String hash;
+        try {
+            MessageDigest digest = newDigest();
+            try (InputStream in = new FileInputStream(installed)) {
+                copy(in, out, digest);
+            }
+            out.getFD().sync();
+            hash = hex(digest.digest());
+        } catch (IOException | RuntimeException e) {
+            apk.failWrite(out);
+            throw e;
+        }
+        apk.finishWrite(out);
+        if (!hash.equalsIgnoreCase(sha256(apk.getBaseFile()))) {
+            throw new IOException("Forced original APK backup could not be verified");
+        }
+
+        AtomicFile hashFile = new AtomicFile(forcedHashFile(context));
+        FileOutputStream hashOut = hashFile.startWrite();
+        try {
+            hashOut.write((hash + "\n").getBytes(StandardCharsets.US_ASCII));
+            hashOut.getFD().sync();
+            hashFile.finishWrite(hashOut);
+        } catch (IOException | RuntimeException e) {
+            hashFile.failWrite(hashOut);
+            throw e;
+        }
+    }
+
+    private static boolean hasForcedBackup(Context context) throws IOException {
+        File apk = forcedBackupFile(context);
+        String expected = readForcedBackupHash(context);
+        return apk.isFile() && expected != null && expected.equalsIgnoreCase(sha256(apk));
+    }
+
+    private static String readForcedBackupHash(Context context) {
+        File file = forcedHashFile(context);
+        if (!file.isFile()) return null;
+        try (InputStream in = new FileInputStream(file)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            copy(in, out, null);
+            return new String(out.toByteArray(), StandardCharsets.US_ASCII).trim();
+        } catch (Throwable t) {
+            return null;
         }
     }
 

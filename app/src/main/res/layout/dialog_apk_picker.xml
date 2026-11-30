@@ -56,45 +56,67 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="18dp"
-        android:orientation="horizontal">
+        android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/pickerInternal"
-            style="@style/Widget.EX2.FlymeButton.Secondary"
-            android:layout_width="0dp"
-            android:layout_height="58dp"
-            android:layout_weight="1"
-            android:text="@string/apps_picker_internal"
-            android:textSize="17sp" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/pickerUsb"
-            style="@style/Widget.EX2.FlymeButton.Secondary"
-            android:layout_width="0dp"
-            android:layout_height="58dp"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:text="@string/apps_picker_usb"
-            android:textSize="17sp" />
+            <TextView
+                android:id="@+id/pickerInternal"
+                style="@style/Widget.EX2.FlymeButton.Secondary"
+                android:layout_width="0dp"
+                android:layout_height="58dp"
+                android:layout_weight="1"
+                android:text="@string/apps_picker_internal"
+                android:textSize="17sp" />
 
-        <TextView
-            android:id="@+id/pickerUp"
-            style="@style/Widget.EX2.FlymeButton.Secondary"
-            android:layout_width="0dp"
-            android:layout_height="58dp"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:text="@string/apps_picker_up"
-            android:textSize="17sp" />
+            <TextView
+                android:id="@+id/pickerUsb"
+                style="@style/Widget.EX2.FlymeButton.Secondary"
+                android:layout_width="0dp"
+                android:layout_height="58dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="@string/apps_picker_usb"
+                android:textSize="17sp" />
 
-        <TextView
-            android:id="@+id/pickerCancel"
-            style="@style/Widget.EX2.FlymeButton.Secondary"
-            android:layout_width="0dp"
-            android:layout_height="58dp"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:text="@string/apps_picker_cancel"
-            android:textSize="17sp" />
+            <TextView
+                android:id="@+id/pickerUp"
+                style="@style/Widget.EX2.FlymeButton.Secondary"
+                android:layout_width="0dp"
+                android:layout_height="58dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="@string/apps_picker_up"
+                android:textSize="17sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/pickerSearch"
+                style="@style/Widget.EX2.FlymeButton.Secondary"
+                android:layout_width="0dp"
+                android:layout_height="58dp"
+                android:layout_weight="1"
+                android:text="@string/apps_picker_search"
+                android:textSize="17sp" />
+
+            <TextView
+                android:id="@+id/pickerCancel"
+                style="@style/Widget.EX2.FlymeButton.Secondary"
+                android:layout_width="0dp"
+                android:layout_height="58dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="@string/apps_picker_cancel"
+                android:textSize="17sp" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

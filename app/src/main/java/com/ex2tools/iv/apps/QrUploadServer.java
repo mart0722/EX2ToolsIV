@@ -182,9 +182,10 @@ public final class QrUploadServer {
         File file = null;
         try {
             String name = queryParam(query, "name");
-            if (name == null || !name.toLowerCase(Locale.ROOT).endsWith(".apk")) {
+            String extension = installableExtension(name);
+            if (extension == null) {
                 write(out, 400, "Bad Request", "application/json",
-                        "{\"ok\":false,\"error\":\"apk only\"}");
+                        "{\"ok\":false,\"error\":\"unsupported file type\"}");
                 return;
             }
             String expect = headers.get("expect");
@@ -207,7 +208,7 @@ public final class QrUploadServer {
                 return;
             }
 
-            file = new File(dir, "upload_" + System.currentTimeMillis() + ".apk");
+            file = new File(dir, "upload_" + System.currentTimeMillis() + extension);
             activeFile = file;
             completed = false;
             copyBody(in, headers, file, length);
@@ -374,12 +375,12 @@ public final class QrUploadServer {
                       </div>
                     </div>
                     <ol class="steps">
-                      <li><span class="num">1</span><div><b>Выберите APK</b><small>Файл приложения для установки</small></div></li>
+                      <li><span class="num">1</span><div><b>Выберите файл</b><small>APK, XAPK, APKS или APKM</small></div></li>
                       <li><span class="num">2</span><div><b>Загрузите файл</b><small>Телефон и ГУ должны быть в одной сети</small></div></li>
                       <li><span class="num">3</span><div><b>Подтвердите на ГУ</b><small>Диалог установки появится на экране автомобиля</small></div></li>
                     </ol>
-                    <label class="label" for="f">Файл приложения <span class="badge">.apk</span></label>
-                    <input id="f" type="file" accept=".apk,application/vnd.android.package-archive">
+                    <label class="label" for="f">Файл приложения <span class="badge">.apk .xapk .apks .apkm</span></label>
+                    <input id="f" type="file" accept=".apk,.xapk,.apks,.apkm,application/vnd.android.package-archive,application/octet-stream">
                     <button id="b">Загрузить и установить</button>
                     <progress id="p" max="100" value="0"></progress>
                     <div id="s" class="status" aria-live="polite">Ожидание файла…</div>
@@ -392,8 +393,8 @@ public final class QrUploadServer {
                 f.addEventListener('change',()=>{const file=f.files[0];setStatus(file?'Выбран: '+file.name:'Ожидание файла…');});
                 b.onclick=()=>{
                   const file=f.files[0];
-                  if(!file){setStatus('Выберите APK');return;}
-                  if(!/\\.apk$/i.test(file.name)){setStatus('Нужен файл .apk');return;}
+                  if(!file){setStatus('Выберите файл');return;}
+                  if(!/\\.(apk|xapk|apks|apkm)$/i.test(file.name)){setStatus('Нужен файл .apk, .xapk, .apks или .apkm');return;}
                   b.disabled=true;setStatus('Загрузка…');p.value=0;
                   const x=new XMLHttpRequest();
                   x.open('POST','upload?name='+encodeURIComponent(file.name));
@@ -463,6 +464,16 @@ public final class QrUploadServer {
         } catch (Throwable t) {
             return null;
         }
+    }
+
+    private static String installableExtension(String name) {
+        if (name == null) return null;
+        String lower = name.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".apk")) return ".apk";
+        if (lower.endsWith(".xapk")) return ".xapk";
+        if (lower.endsWith(".apks")) return ".apks";
+        if (lower.endsWith(".apkm")) return ".apkm";
+        return null;
     }
 
     private static String queryParam(String query, String key) {

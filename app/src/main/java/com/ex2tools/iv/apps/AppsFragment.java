@@ -51,6 +51,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -288,7 +289,8 @@ public final class AppsFragment extends Fragment {
         if (c == null || source == null) return;
         if (loading != null) loading.setVisibility(View.VISIBLE);
         executor.execute(() -> {
-            File out = new File(c.getCacheDir(), "import_" + System.currentTimeMillis() + ".apk");
+            File out = new File(c.getCacheDir(), "import_" + System.currentTimeMillis()
+                    + extensionOf(source.getName()));
             try (InputStream in = new FileInputStream(source);
                  FileOutputStream fos = new FileOutputStream(out)) {
                 byte[] buffer = new byte[64 * 1024];
@@ -315,7 +317,9 @@ public final class AppsFragment extends Fragment {
         if (c == null) return;
         if (loading != null) loading.setVisibility(View.VISIBLE);
         executor.execute(() -> {
-            File out = new File(c.getCacheDir(), "import_" + System.currentTimeMillis() + ".apk");
+            String name = displayName(c, uri);
+            File out = new File(c.getCacheDir(), "import_" + System.currentTimeMillis()
+                    + extensionOf(name));
             try (InputStream in = c.getContentResolver().openInputStream(uri);
                  FileOutputStream fos = new FileOutputStream(out)) {
                 if (in == null) throw new IllegalStateException("open failed");
@@ -325,7 +329,6 @@ public final class AppsFragment extends Fragment {
                     fos.write(buffer, 0, read);
                 }
                 fos.flush();
-                String name = displayName(c, uri);
                 LogStore.add(c, "apk picked: " + name + " -> " + out.length() + " bytes");
                 runOnUi(() -> inspectAndConfirm(out, "USB"));
             } catch (Throwable t) {
@@ -342,15 +345,24 @@ public final class AppsFragment extends Fragment {
     private void inspectAndConfirm(File file, String source) {
         Context c = getContext();
         if (c == null) {
-            file.delete();
+            cleanup(file, null);
             return;
         }
         executor.execute(() -> {
+            SplitApkArchive archive = null;
             ApkInfo info;
             try {
-                info = AppsRepository.inspect(c, file);
+                if (SplitApkArchive.isArchive(file)) {
+                    archive = SplitApkArchive.open(c, file);
+                    info = archive.info;
+                    // The split APKs are already unpacked; the archive itself
+                    // is no longer needed and may be very large.
+                    file.delete();
+                } else {
+                    info = AppsRepository.inspect(c, file);
+                }
             } catch (Throwable t) {
-                file.delete();
+                cleanup(file, archive);
                 LogStore.add(c, "apk inspect failed (" + source + "): " + t);
                 runOnUi(() -> {
                     if (loading != null) loading.setVisibility(View.GONE);
@@ -358,21 +370,22 @@ public final class AppsFragment extends Fragment {
                 });
                 return;
             }
+            final SplitApkArchive opened = archive;
             runOnUi(() -> {
                 if (loading != null) loading.setVisibility(View.GONE);
-                showConfirm(file, info);
+                showConfirm(file, opened, info);
             });
         });
     }
 
-    private void showConfirm(File file, ApkInfo info) {
+    private void showConfirm(File file, SplitApkArchive archive, ApkInfo info) {
         if (!isAdded()) {
-            file.delete();
+            cleanup(file, archive);
             return;
         }
         boolean update = info.isUpdate();
         if (info.installed && !update) {
-            file.delete();
+            cleanup(file, archive);
             FlymeDialog.showMessage(requireContext(),
                     getString(R.string.apps_install_blocked_title),
                     getString(R.string.apps_install_blocked_same,
@@ -381,7 +394,7 @@ public final class AppsFragment extends Fragment {
             return;
         }
         if (info.installed && !info.signatureMatches()) {
-            file.delete();
+            cleanup(file, archive);
             FlymeDialog.showMessage(requireContext(),
                     getString(R.string.apps_install_blocked_title),
                     getString(R.string.apps_install_blocked_signature),
@@ -398,6 +411,14 @@ public final class AppsFragment extends Fragment {
             message.append('\n').append(getString(R.string.apps_install_installed,
                     info.installedVersionName, info.installedVersionCode));
         }
+        if (archive != null) {
+            message.append('\n').append(getString(R.string.apps_install_archive,
+                    archive.apks.size()));
+            if (!archive.obbs.isEmpty()) {
+                message.append('\n').append(getString(R.string.apps_install_obb,
+                        archive.obbs.size()));
+            }
+        }
 
         boolean[] installing = {false};
         String positive = update ? getString(R.string.apps_update) : getString(R.string.apps_install);
@@ -405,29 +426,53 @@ public final class AppsFragment extends Fragment {
                 getString(update ? R.string.apps_update_title : R.string.apps_install_title),
                 message.toString(), positive, getString(R.string.cancel), () -> {
                     installing[0] = true;
-                    startInstall(file, info);
+                    startInstall(file, archive, info);
                 });
         dialog.setOnDismissListener(d -> {
-            if (!installing[0]) file.delete();
+            if (!installing[0]) cleanup(file, archive);
         });
     }
 
-    private void startInstall(File file, ApkInfo info) {
+    private void startInstall(File file, SplitApkArchive archive, ApkInfo info) {
         Context c = getContext();
         if (c == null) {
-            file.delete();
+            cleanup(file, archive);
             return;
         }
         executor.execute(() -> {
             try {
-                AppsRepository.install(c, file, info);
+                if (archive != null) {
+                    AppsRepository.installSplit(c, archive, "install");
+                } else {
+                    AppsRepository.install(c, file, info);
+                }
                 runOnUi(() -> toast(R.string.apps_install_started));
             } catch (Throwable t) {
-                file.delete();
                 LogStore.add(c, "install failed: " + t);
                 runOnUi(() -> toastText(getString(R.string.apps_install_failed, String.valueOf(t))));
+            } finally {
+                cleanup(file, archive);
             }
         });
+    }
+
+    private static void cleanup(File file, SplitApkArchive archive) {
+        if (archive != null) {
+            try {
+                archive.close();
+            } catch (Throwable ignored) {
+            }
+        }
+        if (file != null) file.delete();
+    }
+
+    private static String extensionOf(String name) {
+        if (name == null) return ".apk";
+        String lower = name.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".xapk")) return ".xapk";
+        if (lower.endsWith(".apks")) return ".apks";
+        if (lower.endsWith(".apkm")) return ".apkm";
+        return ".apk";
     }
 
     private void selectApp(InstalledApp app) {
