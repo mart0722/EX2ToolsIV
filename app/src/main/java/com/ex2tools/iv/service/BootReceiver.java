@@ -48,9 +48,9 @@ public final class BootReceiver extends BroadcastReceiver {
             com.ex2tools.iv.widgets.WidgetUpdateService.sync(context);
             com.ex2tools.iv.widgets.OverlayWidgetService.sync(context);
             if (Prefs.rvcBlackBackground(context)) {
-                new Thread(() -> com.ex2tools.iv.car.RvcBlackBackground.applyIfNeeded(context),
-                        "rvc-black-boot").start();
+                com.ex2tools.iv.car.RvcBlackBackground.scheduleBootRetries(context);
             }
+            com.ex2tools.iv.media.MediaBridgeService.sync(context);
         } else {
             LogStore.add(context, "boot: user locked, widget sync deferred");
         }

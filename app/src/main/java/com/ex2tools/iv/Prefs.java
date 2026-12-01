@@ -121,6 +121,14 @@ public final class Prefs {
         get(c).edit().putBoolean("rvc_black_bg", value).apply();
     }
 
+    public static boolean mediaBridge(Context c) {
+        return get(c).getBoolean("media_bridge_enabled", false);
+    }
+
+    public static void setMediaBridge(Context c, boolean value) {
+        get(c).edit().putBoolean("media_bridge_enabled", value).apply();
+    }
+
     public static boolean ttl65(Context c) {
         return get(c).getBoolean("ttl_65_ativo", false);
     }

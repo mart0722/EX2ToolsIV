@@ -98,6 +98,21 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:orientation="vertical" />
+
+            <TextView
+                style="@style/Text.EX2.Section"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:text="@string/steering_media_section" />
+
+            <com.ex2tools.iv.ui.FlymeSwitchRow
+                android:id="@+id/steeringMediaBridge"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/media_bridge_title"
+                app:rowDescription="@string/media_bridge_note" />
         </LinearLayout>
     </ScrollView>
 </FrameLayout>

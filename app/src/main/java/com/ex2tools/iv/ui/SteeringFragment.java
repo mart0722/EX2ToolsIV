@@ -23,6 +23,7 @@ import com.ex2tools.iv.LogStore;
 import com.ex2tools.iv.Prefs;
 import com.ex2tools.iv.R;
 import com.ex2tools.iv.apps.SteeringPatch;
+import com.ex2tools.iv.media.MediaBridgeService;
 import com.ex2tools.iv.voice.SteeringButton;
 import com.ex2tools.iv.voice.SteeringKeysService;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -61,6 +62,15 @@ public final class SteeringFragment extends Fragment {
         view.findViewById(R.id.steeringInstallPatch).setOnClickListener(v -> confirmChange(true));
         view.findViewById(R.id.steeringRestoreOriginal).setOnClickListener(v -> confirmChange(false));
         bindAssignments(view.findViewById(R.id.steeringAssignments));
+
+        FlymeSwitchRow media = view.findViewById(R.id.steeringMediaBridge);
+        media.setChecked(Prefs.mediaBridge(requireContext()));
+        media.setOnCheckedChangeListener((button, checked) -> {
+            Prefs.setMediaBridge(requireContext(), checked);
+            MediaBridgeService.sync(requireContext());
+            Toast.makeText(requireContext(), checked ? R.string.media_bridge_running
+                    : R.string.media_bridge_title, Toast.LENGTH_SHORT).show();
+        });
     }
 
     private void bindAssignments(LinearLayout list) {
