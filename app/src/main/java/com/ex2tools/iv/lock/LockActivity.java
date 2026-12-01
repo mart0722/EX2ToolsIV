@@ -13,6 +13,7 @@ import android.view.WindowManager;
 import android.widget.TextView;
 
 import com.ex2tools.iv.R;
+import com.ex2tools.iv.car.RangeModel;
 import com.ex2tools.iv.car.Telemetry;
 
 import java.text.SimpleDateFormat;
@@ -54,7 +55,8 @@ public final class LockActivity extends Activity {
             updateDate();
             io.execute(() -> {
                 int soc = Telemetry.soc(LockActivity.this);
-                float km = Telemetry.rangeKm(LockActivity.this);
+                float estimatedKm = RangeModel.estimateKm(LockActivity.this);
+                float km = Float.isFinite(estimatedKm) ? estimatedKm : Telemetry.rangeKm(LockActivity.this);
                 float outside = Telemetry.outsideTemp(LockActivity.this);
                 runOnUiThread(() -> apply(soc, km, outside));
             });
