@@ -51,15 +51,20 @@ public final class SystemControls {
     }
 
     private static int brightnessValue(Context c) {
+        return Math.max(0, readBrightnessValue(c));
+    }
+
+    /** Returns the current system brightness (0–255), or -1 if unavailable. */
+    public static int readBrightnessValue(Context c) {
         try {
             int value = Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128);
             return Math.max(0, Math.min(255, value));
         } catch (Throwable t) {
-            return 0;
+            return -1;
         }
     }
 
-    private static int percentToBrightnessValue(int percent) {
+    public static int percentToBrightnessValue(int percent) {
         return Math.round(Math.max(0, Math.min(100, percent)) * 255f / 100f);
     }
 

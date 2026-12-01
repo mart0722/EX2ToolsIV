@@ -238,16 +238,27 @@ public final class Prefs {
         return get(c).getInt("status_brightness_saved", -1);
     }
 
-    public static void setStatusBrightnessSaved(Context c, int value) {
-        get(c).edit().putInt("status_brightness_saved", value).apply();
-    }
-
     public static int statusBrightnessApplied(Context c) {
         return get(c).getInt("status_brightness_applied", 0);
     }
 
-    public static void setStatusBrightnessApplied(Context c, int value) {
-        get(c).edit().putInt("status_brightness_applied", value).apply();
+    public static int statusBrightnessAppliedValue(Context c) {
+        return get(c).getInt("status_brightness_applied_value", -1);
+    }
+
+    public static void saveStatusBrightnessReturn(Context c, int savedPercent, int appliedValue) {
+        get(c).edit()
+                .putInt("status_brightness_saved", savedPercent)
+                .putInt("status_brightness_applied_value", appliedValue)
+                .putInt("status_brightness_applied", 1)
+                .apply();
+    }
+
+    public static void clearStatusBrightnessReturn(Context c) {
+        get(c).edit()
+                .remove("status_brightness_applied_value")
+                .putInt("status_brightness_applied", 0)
+                .apply();
     }
 
     public static int statusBrightnessNextPct(Context c) {
