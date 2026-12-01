@@ -38,6 +38,7 @@ import com.ex2tools.iv.car.Ttl65;
 import com.ex2tools.iv.drive.DriveController;
 import com.ex2tools.iv.screenshot.ScreenshotButtonService;
 import com.ex2tools.iv.service.DriveRegenWatchService;
+import com.ex2tools.iv.service.NavFixService;
 import com.ex2tools.iv.servicemode.ServiceModeManager;
 import com.ex2tools.iv.status.StatusIconService;
 import com.ex2tools.iv.tasks.TaskManagerButtonService;
@@ -59,6 +60,7 @@ public final class SettingsFragment extends Fragment {
     private FlymeSwitchRow switchComfort;
     private FlymeSwitchRow switchWindowFollow;
     private FlymeSwitchRow switchWipersOnLock;
+    private FlymeSwitchRow switchNavFix;
     private View settingsClimate;
     private FlymeSegmentedGroup autoLockTimeGroup;
     private Dialog rvcProgress;
@@ -101,6 +103,7 @@ public final class SettingsFragment extends Fragment {
         switchComfort = view.findViewById(R.id.switchComfort);
         switchWindowFollow = view.findViewById(R.id.switchWindowFollow);
         switchWipersOnLock = view.findViewById(R.id.switchWipersOnLock);
+        switchNavFix = view.findViewById(R.id.switchNavFix);
         settingsClimate = view.findViewById(R.id.settingsClimate);
         autoLockTimeGroup = view.findViewById(R.id.autoLockTimeGroup);
         applyResult = view.findViewById(R.id.applyResult);
@@ -242,6 +245,23 @@ public final class SettingsFragment extends Fragment {
             com.ex2tools.iv.body.WipersOnLockService.sync(c);
         });
 
+        switchNavFix.setChecked(Prefs.navFix(c));
+        switchNavFix.setOnCheckedChangeListener((button, checked) -> {
+            if (binding) return;
+            Prefs.setNavFix(c, checked);
+            if (checked) {
+                NavFixService.start(c);
+                Toast.makeText(c, R.string.navfix_enabled, Toast.LENGTH_SHORT).show();
+            } else {
+                NavFixService.stop(c);
+                FlymeDialog.showMessage(c,
+                        getString(R.string.navfix_disable_title),
+                        getString(R.string.navfix_disable_message),
+                        getString(R.string.ok),
+                        null);
+            }
+        });
+
         switchWindowFollow.setChecked(Prefs.windowFollowDoor(c));
         switchWindowFollow.setOnCheckedChangeListener((b, checked) -> {
             if (binding) return;
@@ -317,6 +337,7 @@ public final class SettingsFragment extends Fragment {
                             ScreenshotButtonService.stop(c);
                             ScreenshotButtonService.sync(c);
                             TaskManagerButtonService.stop(c);
+                            NavFixService.stop(c);
                             DriveRegenWatchService.stop(c);
                             if (!isAdded()) return;
                             requireActivity().runOnUiThread(() -> {
@@ -401,6 +422,11 @@ public final class SettingsFragment extends Fragment {
         if (switchWipersOnLock != null) {
             binding = true;
             switchWipersOnLock.setChecked(Prefs.wipersOnLock(c));
+            binding = false;
+        }
+        if (switchNavFix != null) {
+            binding = true;
+            switchNavFix.setChecked(Prefs.navFix(c));
             binding = false;
         }
         if (switchComfort != null) {

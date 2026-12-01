@@ -528,6 +528,9 @@
     <string name="defrost_watch_text">Диагностика автообогрева лобового, только чтение</string>
     <string name="defrost_watch_mark">Метка</string>
     <string name="info_thanks">Good luck, Ravi</string>
+    <string name="info_supported_by">При поддержке</string>
+    <string name="info_support_developer">nicola1223</string>
+    <string name="info_github_logo_desc">GitHub</string>
     <string name="status_bar_title">Статус-бар</string>
     <string name="status_bar_subtitle">Иконки и порядок</string>
     <string name="status_section_icons">Иконки статус-бара</string>
@@ -875,6 +878,13 @@
     <string name="steering_patch_confirm_restore">EX2ToolsIV восстановит исходный APK и выключит режим назначенных действий.</string>
     <string name="settings_fast_widget_response">Быстрый отклик виджетов</string>
     <string name="settings_fast_widget_response_note">Ускоряет кнопки температуры и вентилятора. Показания обновляются по данным автомобиля.</string>
+    <string name="navfix_title">Фикс вылетов навигатора</string>
+    <string name="navfix_note">Включать если действительно есть проблемы с работой навигаторов</string>
+    <string name="navfix_enabled">Фикс вылетов навигатора включён</string>
+    <string name="navfix_disable_title">Фикс вылетов навигатора выключен</string>
+    <string name="navfix_disable_message">Чтобы вернуть штатную защиту памяти, перезагрузите ГУ: удерживайте кнопку «предыдущий трек» 15 секунд. До перезагрузки штатная проверка памяти остаётся отключённой.</string>
+    <string name="navfix_notification_title">Фикс вылетов навигатора</string>
+    <string name="navfix_notification_text">Включён. Действует до перезагрузки ГУ.</string>
     <string name="widgets_heating_single_row">Обогревы в один ряд</string>
     <string name="widgets_individual_icon_sizes">Настройки отдельных виджетов</string>
     <string name="widgets_individual_settings_empty_glass">Добавьте на рабочий стол виджет обогревов, подогрева руля, дворников или выключения машины</string>

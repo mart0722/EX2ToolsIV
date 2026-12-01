@@ -24,6 +24,7 @@ public final class BootReceiver extends BroadcastReceiver {
         if (userUnlocked) StockLauncherCards.restoreOnStartup(context);
 
         ServiceModeManager.onBoot(context);
+        if (Prefs.navFix(context)) NavFixService.start(context);
         if (Prefs.ttl65(context)) {
             new Thread(() -> com.ex2tools.iv.car.Ttl65.applyOnBoot(context),
                     "ttl65-boot").start();

@@ -223,6 +223,12 @@
             android:foregroundServiceType="dataSync" />
 
         <service
+            android:name=".service.NavFixService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            android:process=":navfix" />
+
+        <service
             android:name=".widgets.WidgetUpdateService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />

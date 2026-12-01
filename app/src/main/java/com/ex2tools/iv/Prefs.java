@@ -29,6 +29,20 @@ public final class Prefs {
         get(c).edit().putBoolean("fast_widget_response", enabled).apply();
     }
 
+    /**
+     * Opt-in workaround for the ECARX memory guard: keeps a process named
+     * "recovery" alive so ecarx_mem_check exits until the next reboot.
+     */
+    public static boolean navFix(Context c) {
+        return get(c).getBoolean("nav_fix_enabled", false);
+    }
+
+    public static void setNavFix(Context c, boolean enabled) {
+        // Commit synchronously: the :navfix process must see the new value
+        // immediately when it starts or stops.
+        get(c).edit().putBoolean("nav_fix_enabled", enabled).commit();
+    }
+
     public static int themeMode(Context c) {
         return get(c).getInt("theme_mode", 0);
     }

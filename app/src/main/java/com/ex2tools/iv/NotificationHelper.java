@@ -30,6 +30,7 @@ public final class NotificationHelper {
     public static final int ID_COMFORT = 2116;
     public static final int ID_WINDOW = 2117;
     public static final int ID_WIPERS_ON_LOCK = 2118;
+    public static final int ID_NAVFIX = 2119;
 
     private NotificationHelper() {
     }
@@ -208,6 +209,15 @@ public final class NotificationHelper {
         return base(c, App.CH_BOTTOM, R.drawable.ic_battery,
                 c.getString(R.string.bottom_notification_title),
                 c.getString(R.string.bottom_notification_text))
+                .setOngoing(true)
+                .setContentIntent(openApp(c))
+                .build();
+    }
+
+    public static Notification navFix(Context c) {
+        return base(c, App.CH_SERVICE, R.drawable.ic_car,
+                c.getString(R.string.navfix_notification_title),
+                c.getString(R.string.navfix_notification_text))
                 .setOngoing(true)
                 .setContentIntent(openApp(c))
                 .build();
