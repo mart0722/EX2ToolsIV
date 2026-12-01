@@ -17,7 +17,7 @@
         android:orientation="vertical"
         android:padding="10dp">
 
-        <TextClock
+        <com.ex2tools.iv.widgets.SafeClockView
             android:id="@+id/clockTime"
             android:layout_width="match_parent"
             android:layout_height="0dp"
@@ -26,8 +26,6 @@
             android:autoSizeMinTextSize="18sp"
             android:autoSizeStepGranularity="2sp"
             android:autoSizeTextType="uniform"
-            android:format12Hour="HH:mm"
-            android:format24Hour="HH:mm"
             android:gravity="center"
             android:includeFontPadding="false"
             android:maxLines="1"

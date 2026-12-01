@@ -246,7 +246,7 @@ public final class PermissionsDialog {
         }
     }
 
-    private static boolean setAppOp(Context c, String packageName, String op, boolean allow) {
+    public static boolean setAppOp(Context c, String packageName, String op, boolean allow) {
         try {
             PackageManager pm = c.getPackageManager();
             int uid = pm.getApplicationInfo(packageName, 0).uid;

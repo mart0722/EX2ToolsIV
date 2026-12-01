@@ -70,6 +70,7 @@ public final class WidgetUpdateService extends Service {
     private long lastFanActionAt;
     private volatile boolean updatePending;
     private volatile int lastStartId;
+    private String lastClockDate;
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -320,8 +321,12 @@ public final class WidgetUpdateService extends Service {
         if (ids(awm, ClockWidgetProvider.class).length > 0
                 || ids(awm, ClockDateWidgetProvider.class).length > 0
                 || ids(awm, LargeClockWidgetProvider.class).length > 0) {
-            ClockWidgetProvider.refreshAll(this);
-            any = true;
+            String today = ClockWidgetProvider.dateText();
+            if (!today.equals(lastClockDate)) {
+                lastClockDate = today;
+                ClockWidgetProvider.refreshAll(this);
+                any = true;
+            }
         }
 
         if (!any && !WidgetsCommon.wheelHeatPending(this) && pendingActions.isEmpty()

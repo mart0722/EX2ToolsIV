@@ -61,6 +61,7 @@ public final class SettingsFragment extends Fragment {
     private FlymeSwitchRow switchWindowFollow;
     private FlymeSwitchRow switchWipersOnLock;
     private FlymeSwitchRow switchNavFix;
+    private FlymeSwitchRow switchUsbIcon;
     private View settingsClimate;
     private FlymeSegmentedGroup autoLockTimeGroup;
     private Dialog rvcProgress;
@@ -104,6 +105,7 @@ public final class SettingsFragment extends Fragment {
         switchWindowFollow = view.findViewById(R.id.switchWindowFollow);
         switchWipersOnLock = view.findViewById(R.id.switchWipersOnLock);
         switchNavFix = view.findViewById(R.id.switchNavFix);
+        switchUsbIcon = view.findViewById(R.id.switchUsbIcon);
         settingsClimate = view.findViewById(R.id.settingsClimate);
         autoLockTimeGroup = view.findViewById(R.id.autoLockTimeGroup);
         applyResult = view.findViewById(R.id.applyResult);
@@ -260,6 +262,13 @@ public final class SettingsFragment extends Fragment {
                         getString(R.string.ok),
                         null);
             }
+        });
+
+        switchUsbIcon.setChecked(Prefs.hideUsbIcon(c));
+        switchUsbIcon.setOnCheckedChangeListener((button, checked) -> {
+            if (binding) return;
+            Prefs.setHideUsbIcon(c, checked);
+            StatusIconService.sync(c);
         });
 
         switchWindowFollow.setChecked(Prefs.windowFollowDoor(c));
@@ -427,6 +436,7 @@ public final class SettingsFragment extends Fragment {
         if (switchNavFix != null) {
             binding = true;
             switchNavFix.setChecked(Prefs.navFix(c));
+            switchUsbIcon.setChecked(Prefs.hideUsbIcon(c));
             binding = false;
         }
         if (switchComfort != null) {

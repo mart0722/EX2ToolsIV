@@ -27,6 +27,7 @@ public final class StatusBarFragment extends Fragment {
     private FlymeSwitchRow switchTotal;
     private FlymeSwitchRow switchTrip;
     private FlymeSwitchRow switchBrightness;
+    private FlymeSwitchRow switchHideDuringCall;
     private SeekBar brightnessSeek;
     private TextView brightnessLabel;
     private boolean binding;
@@ -54,6 +55,7 @@ public final class StatusBarFragment extends Fragment {
         switchTotal = view.findViewById(R.id.switchTotalKm);
         switchTrip = view.findViewById(R.id.switchTripKm);
         switchBrightness = view.findViewById(R.id.switchBrightness);
+        switchHideDuringCall = view.findViewById(R.id.switchHideDuringCall);
         brightnessSeek = view.findViewById(R.id.brightnessSeek);
         brightnessLabel = view.findViewById(R.id.brightnessLabel);
 
@@ -64,6 +66,13 @@ public final class StatusBarFragment extends Fragment {
         bind(switchTotal, "status_total_km_enabled", "total");
         bind(switchTrip, "status_trip_km_enabled", "trip");
         bind(switchBrightness, "status_brightness_enabled", "brightness");
+
+        switchHideDuringCall.setChecked(Prefs.hideStatusIconsDuringCall(c));
+        switchHideDuringCall.setOnCheckedChangeListener((button, checked) -> {
+            if (binding) return;
+            Prefs.setHideStatusIconsDuringCall(c, checked);
+            StatusIconService.refresh(c);
+        });
 
         brightnessSeek.setMax(95);
         brightnessSeek.setProgress(Prefs.statusBrightnessPct(c) - 5);
@@ -127,6 +136,7 @@ public final class StatusBarFragment extends Fragment {
         switchTotal.setChecked(Prefs.statusTotalKm(c));
         switchTrip.setChecked(Prefs.statusTripKm(c));
         switchBrightness.setChecked(Prefs.statusBrightness(c));
+        switchHideDuringCall.setChecked(Prefs.hideStatusIconsDuringCall(c));
         binding = false;
         brightnessSeek.setProgress(Prefs.statusBrightnessPct(c) - 5);
         updateBrightnessLabel(Prefs.statusBrightnessPct(c));

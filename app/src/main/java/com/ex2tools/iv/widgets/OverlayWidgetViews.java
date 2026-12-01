@@ -16,7 +16,6 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
-import android.widget.TextClock;
 import android.widget.TextView;
 
 import androidx.core.content.ContextCompat;
@@ -719,7 +718,7 @@ final class OverlayWidgetViews {
         android.graphics.Typeface typeface = android.graphics.Typeface.create(
                 Prefs.clockFont(c) == 1 ? "sans-serif-condensed" : "sans-serif-light",
                 android.graphics.Typeface.NORMAL);
-        TextClock time = root.findViewById(R.id.clockTime);
+        SafeClockView time = root.findViewById(R.id.clockTime);
         ClockWidgetProvider.applyTimeFormat(time);
         time.setTextColor(color);
         time.setTypeface(typeface);
@@ -745,7 +744,7 @@ final class OverlayWidgetViews {
         }
     }
 
-    private static void fitClockSeconds(TextClock time, int width, float maxTextSp) {
+    private static void fitClockSeconds(SafeClockView time, int width, float maxTextSp) {
         View content = (View) time.getParent();
         int available = width - content.getPaddingLeft() - content.getPaddingRight()
                 - time.getCompoundPaddingLeft() - time.getCompoundPaddingRight();

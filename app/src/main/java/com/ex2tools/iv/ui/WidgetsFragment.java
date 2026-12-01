@@ -16,7 +16,6 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
-import android.widget.TextClock;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -84,7 +83,7 @@ public final class WidgetsFragment extends Fragment {
     private FlymeSegmentedGroup colorGroup;
     private FlymeSwitchRow date;
     private FlymeSwitchRow clockSeconds;
-    private TextClock clockPreview;
+    private com.ex2tools.iv.widgets.SafeClockView clockPreview;
     private TextView clockDatePreview;
 
     private FlymeSegmentedGroup modeGroup;

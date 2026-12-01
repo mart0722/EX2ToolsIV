@@ -29,6 +29,33 @@ public final class Prefs {
         get(c).edit().putBoolean("fast_widget_response", enabled).apply();
     }
 
+    /** Hide EX2ToolsIV status icons while a phone call is active. */
+    public static boolean hideStatusIconsDuringCall(Context c) {
+        return get(c).getBoolean("hide_status_icons_during_call", false);
+    }
+
+    public static void setHideStatusIconsDuringCall(Context c, boolean enabled) {
+        get(c).edit().putBoolean("hide_status_icons_during_call", enabled).apply();
+    }
+
+    /** Suppress CarPlay/Android Auto toasts such as the USB phone prompt. */
+    public static boolean hideMicToast(Context c) {
+        return get(c).getBoolean("hide_mic_toast", false);
+    }
+
+    public static void setHideMicToast(Context c, boolean enabled) {
+        get(c).edit().putBoolean("hide_mic_toast", enabled).apply();
+    }
+
+    /** Experimental: try to hide the stock FlymeAuto USB status icon. */
+    public static boolean hideUsbIcon(Context c) {
+        return get(c).getBoolean("hide_usb_icon", false);
+    }
+
+    public static void setHideUsbIcon(Context c, boolean enabled) {
+        get(c).edit().putBoolean("hide_usb_icon", enabled).apply();
+    }
+
     /**
      * Opt-in workaround for the ECARX memory guard: keeps a process named
      * "recovery" alive so ecarx_mem_check exits until the next reboot.

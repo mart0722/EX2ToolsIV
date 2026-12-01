@@ -24,6 +24,7 @@ import com.ex2tools.iv.Prefs;
 import com.ex2tools.iv.R;
 import com.ex2tools.iv.apps.SteeringPatch;
 import com.ex2tools.iv.media.MediaBridgeService;
+import com.ex2tools.iv.service.MicToastSuppressor;
 import com.ex2tools.iv.voice.SteeringButton;
 import com.ex2tools.iv.voice.SteeringKeysService;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -70,6 +71,13 @@ public final class SteeringFragment extends Fragment {
             MediaBridgeService.sync(requireContext());
             Toast.makeText(requireContext(), checked ? R.string.media_bridge_running
                     : R.string.media_bridge_title, Toast.LENGTH_SHORT).show();
+        });
+
+        FlymeSwitchRow hideMicToast = view.findViewById(R.id.steeringHideMicToast);
+        hideMicToast.setChecked(Prefs.hideMicToast(requireContext()));
+        hideMicToast.setOnCheckedChangeListener((button, checked) -> {
+            Prefs.setHideMicToast(requireContext(), checked);
+            MicToastSuppressor.apply(requireContext());
         });
     }
 

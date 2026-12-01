@@ -6,10 +6,8 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.graphics.Color;
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.util.TypedValue;
 import android.widget.RemoteViews;
-import android.widget.TextClock;
 
 import androidx.core.content.ContextCompat;
 
@@ -96,12 +94,8 @@ public class ClockWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    public static void applyTimeFormat(TextClock clock) {
-        String format = timeFormat(clock.getContext());
-        if (TextUtils.equals(format, clock.getFormat12Hour())
-                && TextUtils.equals(format, clock.getFormat24Hour())) return;
-        clock.setFormat12Hour(format);
-        clock.setFormat24Hour(format);
+    public static void applyTimeFormat(SafeClockView clock) {
+        clock.setSeconds(Prefs.clockSeconds(clock.getContext()));
     }
 
     private static String timeFormat(Context context) {

@@ -43,7 +43,7 @@ public final class WidgetCatalog {
 
     static {
         add(WidgetsCommon.SIZE_CLOCK_LARGE, R.string.widget_name_clock_large,
-                R.layout.widget_clock_large, 288, 192, 40, 170);
+                R.layout.widget_clock_large_overlay, 288, 192, 40, 170);
         add(WidgetsCommon.SIZE_OUTSIDE_TEMP, R.string.widget_name_outside_temp,
                 R.layout.widget_outside_temp, 96, 96, 360, 170);
         add(WidgetsCommon.SIZE_OUTSIDE_TEMP_WIDE, R.string.widget_name_outside_temp_wide,

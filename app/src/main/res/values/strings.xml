@@ -168,6 +168,9 @@
     <string name="rvc_black_disabled">Чёрный фон заднего хода отключён</string>
     <string name="rvc_black_failed">Не удалось изменить фон заднего хода</string>
     <string name="steering_media_section">Медиа</string>
+    <string name="steering_notifications_section">Сообщения</string>
+    <string name="steering_hide_mic_toast_title">Не показывать сообщение по кнопке микрофона</string>
+    <string name="steering_hide_mic_toast_note">Скрывает сообщение «Подключите телефон по USB» от CarPlay/Android Auto. Может скрыть и другие сообщения адаптера.</string>
     <string name="media_bridge_title">Медиамост</string>
     <string name="media_bridge_note">Название, исполнитель и обложка в щитке; кнопки руля управляют сторонними плеерами. Экспериментально.</string>
     <string name="media_bridge_running">Мост к MediaCenter активен</string>
@@ -731,6 +734,9 @@
     <string name="status_channel_wifi">Wi-Fi</string>
     <string name="status_channel_brightness">Яркость экрана</string>
     <string name="status_section_brightness">Яркость</string>
+    <string name="status_section_call">Звонок</string>
+    <string name="status_hide_during_call_title">Скрывать иконки EX2ToolsIV во время звонка</string>
+    <string name="status_hide_during_call_note">Иконки временно убираются на время звонка и возвращаются после него.</string>
 
     <string name="terminal_title">Терминал</string>
     <string name="terminal_warning">Команды выполняются от system UID. Опасные команды могут изменить систему.</string>
@@ -885,6 +891,8 @@
     <string name="navfix_disable_message">Чтобы вернуть штатную защиту памяти, перезагрузите ГУ: удерживайте кнопку «предыдущий трек» 15 секунд. До перезагрузки штатная проверка памяти остаётся отключённой.</string>
     <string name="navfix_notification_title">Фикс вылетов навигатора</string>
     <string name="navfix_notification_text">Включён. Действует до перезагрузки ГУ.</string>
+    <string name="usb_icon_hide_title">Скрывать иконку USB</string>
+    <string name="usb_icon_hide_note">Убирает штатную иконку USB из статус-бара. Может не работать на некоторых прошивках.</string>
     <string name="widgets_heating_single_row">Обогревы в один ряд</string>
     <string name="widgets_individual_icon_sizes">Настройки отдельных виджетов</string>
     <string name="widgets_individual_settings_empty_glass">Добавьте на рабочий стол виджет обогревов, подогрева руля, дворников или выключения машины</string>

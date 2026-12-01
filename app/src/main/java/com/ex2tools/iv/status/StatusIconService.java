@@ -31,6 +31,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.telephony.TelephonyManager;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -66,6 +67,7 @@ public final class StatusIconService extends Service {
     private static final int NOTIF_WIFI = 15024;
     private static final int NOTIF_BRIGHTNESS = 15022;
     private static final int LEGACY_NOTIF_THEME = 15023;
+    private static final int NOTIF_USB_HIDE = 15029;
 
     private static final int ICON_TEMP = 15;
     private static final int ICON_BATTERY = 97;
@@ -73,6 +75,7 @@ public final class StatusIconService extends Service {
     private static final int ICON_TRIP = 94;
     private static final int ICON_WIFI = 98;
     private static final int ICON_BRIGHTNESS = 99;
+    private static final int ICON_USB = 4;
 
     private static final int RANK_TEMP = 22;
     private static final int RANK_TRIP = 23;
@@ -80,6 +83,7 @@ public final class StatusIconService extends Service {
     private static final int RANK_WIFI = 31;
     private static final int RANK_BATTERY = 32;
     private static final int RANK_TOTAL = 33;
+    private static final int RANK_USB = 34;
 
     private static final String CHANNEL_TEMP = "central_ex_status_temp";
     private static final String CHANNEL_WIFI = "central_ex_status_wifi";
@@ -100,8 +104,13 @@ public final class StatusIconService extends Service {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final AtomicBoolean busy = new AtomicBoolean(false);
     private final Map<Integer, Integer> lastRank = new HashMap<>();
+    private final java.util.List<PendingStatus> pendingStatus = new java.util.ArrayList<>();
+    private boolean batchingStatus;
 
     private boolean wifiWakeReceiverRegistered;
+    private boolean phoneReceiverRegistered;
+    private volatile boolean callActive;
+    private volatile boolean postHidden;
     private final Runnable wifiAfterWake = () -> WifiAutoBoot.applyOnWake(this);
     private final Runnable wifiAfterIgnition = () -> WifiAutoBoot.applyOnIgnition(this);
     private CarPropertyManager wifiIgnitionManager;
@@ -129,6 +138,56 @@ public final class StatusIconService extends Service {
             }
         }
     };
+
+    private final BroadcastReceiver phoneStateReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (!Prefs.hideStatusIconsDuringCall(StatusIconService.this)) return;
+            String state = intent.getStringExtra(TelephonyManager.EXTRA_STATE);
+            if (TelephonyManager.EXTRA_STATE_RINGING.equals(state)
+                    || TelephonyManager.EXTRA_STATE_OFFHOOK.equals(state)) {
+                enterCall();
+            } else if (TelephonyManager.EXTRA_STATE_IDLE.equals(state)) {
+                exitCall();
+            }
+        }
+    };
+
+    private void enterCall() {
+        if (callActive) return;
+        callActive = true;
+        LogStore.add(this, "status icons hidden during call");
+        requestUpdate();
+    }
+
+    private void exitCall() {
+        if (!callActive) return;
+        callActive = false;
+        LogStore.add(this, "status icons restored after call");
+        requestUpdate();
+    }
+
+    private boolean isCallActive() {
+        try {
+            TelephonyManager tm = (TelephonyManager) getSystemService(TELEPHONY_SERVICE);
+            return tm != null && tm.getCallState() != TelephonyManager.CALL_STATE_IDLE;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private final SharedPreferences.OnSharedPreferenceChangeListener callPrefsListener =
+            (prefs, key) -> {
+                if (!"hide_status_icons_during_call".equals(key)) return;
+                if (!Prefs.hideStatusIconsDuringCall(this)) {
+                    if (callActive) {
+                        callActive = false;
+                        requestUpdate();
+                    }
+                } else if (isCallActive()) {
+                    enterCall();
+                }
+            };
 
     private boolean brightnessNeedsRepost;
     private Boolean lastBrightnessIncrease;
@@ -163,7 +222,8 @@ public final class StatusIconService extends Service {
         @Override
         public void run() {
             requestUpdate();
-            if (Prefs.statusHasPeriodicIcons(StatusIconService.this)) {
+            if (Prefs.statusHasPeriodicIcons(StatusIconService.this)
+                    || Prefs.hideUsbIcon(StatusIconService.this)) {
                 handler.postDelayed(this, Math.max(3, Prefs.intervalSec(StatusIconService.this)) * 1000L);
             }
         }
@@ -195,7 +255,7 @@ public final class StatusIconService extends Service {
     }
 
     public static void sync(Context c) {
-        if (Prefs.statusAny(c)) {
+        if (Prefs.statusAny(c) || Prefs.hideUsbIcon(c)) {
             start(c);
         } else {
             stop(c);
@@ -208,7 +268,8 @@ public final class StatusIconService extends Service {
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null) return;
             for (int id : new int[]{NOTIF_TEMP, NOTIF_BATTERY, NOTIF_TOTAL, NOTIF_TRIP,
-                    NOTIF_WIFI, NOTIF_BRIGHTNESS, LEGACY_NOTIF_THEME, 18020, 18024, 18026, 18028, 18021}) {
+                    NOTIF_WIFI, NOTIF_BRIGHTNESS, NOTIF_USB_HIDE, LEGACY_NOTIF_THEME,
+                    18020, 18024, 18026, 18028, 18021}) {
                 nm.cancel(id);
             }
             for (int base = 16000; base <= 16990; base += 10) {
@@ -234,6 +295,8 @@ public final class StatusIconService extends Service {
         createChannels();
         clearOldNotifications();
         cancelAll();
+        callActive = Prefs.hideStatusIconsDuringCall(this) && isCallActive();
+        if (callActive) cancelNotifications(this);
         startSocWatch();
         IntentFilter wakeFilter = new IntentFilter(Intent.ACTION_SCREEN_ON);
         wakeFilter.addAction(Intent.ACTION_USER_PRESENT);
@@ -245,10 +308,19 @@ public final class StatusIconService extends Service {
         } catch (RuntimeException e) {
             LogStore.add(this, "wifi auto: cannot register wake receiver: " + e);
         }
+        try {
+            ContextCompat.registerReceiver(this, phoneStateReceiver,
+                    new IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED),
+                    ContextCompat.RECEIVER_NOT_EXPORTED);
+            phoneReceiverRegistered = true;
+        } catch (RuntimeException e) {
+            LogStore.add(this, "status: cannot register phone receiver: " + e);
+        }
         getContentResolver().registerContentObserver(
                 Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS), false, brightnessObserver);
         reconcileBrightnessReturn();
         Prefs.get(this).registerOnSharedPreferenceChangeListener(brightnessPrefsListener);
+        Prefs.get(this).registerOnSharedPreferenceChangeListener(callPrefsListener);
         scheduleBrightnessRefresh();
         handler.post(tick);
     }
@@ -371,36 +443,67 @@ public final class StatusIconService extends Service {
     }
 
     private void updateInner() {
-        if (!Prefs.statusAny(this)) {
+        if (!Prefs.statusAny(this) && !Prefs.hideUsbIcon(this)) {
             cancelAll();
             stopSelf();
             return;
         }
         startSocWatch();
-        if (Prefs.statusTemp(this)) {
-            postTemp();
-        } else {
-            cancel(NOTIF_TEMP);
-        }
-        if (Prefs.statusBattery(this)) {
-            postBattery();
-        } else {
-            cancel(NOTIF_BATTERY);
-        }
-        if (Prefs.statusTotalKm(this)) {
-            postTotal();
-        } else {
-            cancel(NOTIF_TOTAL);
-        }
-        if (Prefs.statusTripKm(this)) {
-            postTrip();
-        } else {
-            cancel(NOTIF_TRIP);
-        }
-        if (Prefs.statusWifi(this)) {
-            postWifi();
-        } else {
-            cancel(NOTIF_WIFI);
+        pendingStatus.clear();
+        batchingStatus = true;
+        postHidden = callActive;
+        try {
+            if (Prefs.statusTemp(this)) {
+                postTemp();
+            } else {
+                cancel(NOTIF_TEMP);
+            }
+            if (Prefs.statusBattery(this)) {
+                postBattery();
+            } else {
+                cancel(NOTIF_BATTERY);
+            }
+            if (Prefs.statusTotalKm(this)) {
+                postTotal();
+            } else {
+                cancel(NOTIF_TOTAL);
+            }
+            if (Prefs.statusTripKm(this)) {
+                postTrip();
+            } else {
+                cancel(NOTIF_TRIP);
+            }
+            if (Prefs.statusWifi(this)) {
+                postWifi();
+            } else {
+                cancel(NOTIF_WIFI);
+            }
+            if (Prefs.statusBrightness(this)) {
+                updateBrightnessIcon(true);
+            } else {
+                cancel(NOTIF_BRIGHTNESS);
+            }
+            if (Prefs.hideUsbIcon(this)) {
+                boolean wasHidden = postHidden;
+                postHidden = true;
+                postStatusIcon(NOTIF_USB_HIDE, ICON_USB, RANK_USB,
+                        "StatusIcon_Usb", CHANNEL_TEMP,
+                        getString(R.string.usb_icon_hide_title), "",
+                        transparentIcon(), NotificationHelper.openApp(this));
+                postHidden = wasHidden;
+            } else {
+                cancel(NOTIF_USB_HIDE);
+            }
+        } finally {
+            postHidden = false;
+            batchingStatus = false;
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) {
+                for (PendingStatus pending : pendingStatus) {
+                    nm.notify(pending.id, pending.notification);
+                }
+            }
+            pendingStatus.clear();
         }
     }
 
@@ -524,9 +627,14 @@ public final class StatusIconService extends Service {
         }
     }
 
+    private Icon transparentIcon() {
+        return Icon.createWithBitmap(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888));
+    }
+
     private boolean postStatusIcon(int notifId, int iconId, int rank, String describe,
                                 String channel, String title, String text,
                                 Icon icon, PendingIntent pending) {
+        if (callActive && !postHidden) return false;
         Integer previous = lastRank.get(notifId);
         if (previous != null && previous != rank) cancel(notifId);
         lastRank.put(notifId, rank);
@@ -545,15 +653,20 @@ public final class StatusIconService extends Service {
             bundle.putString("flag_status_icon_describe", describe);
             bundle.putParcelable("flag_status_icon_icon", icon);
             bundle.putParcelable("flag_status_icon_pressed_icon", icon);
-            bundle.putBoolean("flag_status_icon_hide", false);
+            bundle.putBoolean("flag_status_icon_hide", postHidden);
             bundle.putInt("flag_status_icon_rank", rank);
             bundle.putInt("flag_status_icon_space_x", 1);
             bundle.putBoolean("flag_status_icon_is_pick_on", false);
             bundle.putInt("flag_status_icon_specific_width", 0);
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            if (nm == null) return false;
             LogStore.add(this, "status " + describe + " notif=" + notifId
-                    + " icon=" + iconId + " rank=" + rank + " text=" + text);
+                    + " icon=" + iconId + " rank=" + rank + " text=" + text
+                    + (postHidden ? " hide" : ""));
+            if (batchingStatus) {
+                pendingStatus.add(new PendingStatus(notifId, notification));
+                return true;
+            }
+            if (nm == null) return false;
             nm.notify(notifId, notification);
             return true;
         } catch (Throwable t) {
@@ -730,6 +843,7 @@ public final class StatusIconService extends Service {
         cancel(NOTIF_TRIP);
         cancel(NOTIF_WIFI);
         cancel(NOTIF_BRIGHTNESS);
+        cancel(NOTIF_USB_HIDE);
     }
 
     private void clearOldNotifications() {
@@ -747,8 +861,10 @@ public final class StatusIconService extends Service {
     public void onDestroy() {
         stopWifiIgnitionWatch();
         if (wifiWakeReceiverRegistered) unregisterReceiver(wifiWakeReceiver);
+        if (phoneReceiverRegistered) unregisterReceiver(phoneStateReceiver);
         getContentResolver().unregisterContentObserver(brightnessObserver);
         Prefs.get(this).unregisterOnSharedPreferenceChangeListener(brightnessPrefsListener);
+        Prefs.get(this).unregisterOnSharedPreferenceChangeListener(callPrefsListener);
         handler.removeCallbacksAndMessages(null);
         stopSocWatch();
         executor.shutdownNow();
@@ -761,5 +877,15 @@ public final class StatusIconService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         return null;
+    }
+
+    private static final class PendingStatus {
+        final int id;
+        final Notification notification;
+
+        PendingStatus(int id, Notification notification) {
+            this.id = id;
+            this.notification = notification;
+        }
     }
 }
