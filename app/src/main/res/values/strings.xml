@@ -167,6 +167,10 @@
     <string name="rvc_black_enabled">Фон заднего хода затемнён</string>
     <string name="rvc_black_disabled">Чёрный фон заднего хода отключён</string>
     <string name="rvc_black_failed">Не удалось изменить фон заднего хода</string>
+    <string name="steering_media_section">Медиа</string>
+    <string name="media_bridge_title">Медиамост</string>
+    <string name="media_bridge_note">Название, исполнитель и обложка в щитке; кнопки руля управляют сторонними плеерами. Экспериментально.</string>
+    <string name="media_bridge_running">Мост к MediaCenter активен</string>
     <string name="screenshot_button">Плавающая кнопка скриншота</string>
     <string name="screenshot_button_note">Плавающая кнопка на экране для быстрого снимка</string>
     <string name="screenshot_take">Сделать скриншот</string>

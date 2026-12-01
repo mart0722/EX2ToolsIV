@@ -565,9 +565,14 @@ public final class SettingsFragment extends Fragment {
             Toast.makeText(c, enable ? R.string.rvc_black_enabled
                     : R.string.rvc_black_disabled, Toast.LENGTH_SHORT).show();
         } else {
+            String message = getString(R.string.rvc_black_failed);
+            String detail = RvcBlackBackground.lastMessage();
+            if (detail != null && !detail.isEmpty()) {
+                message += "\n\n" + detail;
+            }
             FlymeDialog.showMessage(c,
                     getString(R.string.rvc_black_title),
-                    getString(R.string.rvc_black_failed),
+                    message,
                     getString(R.string.ok), null);
         }
     }
