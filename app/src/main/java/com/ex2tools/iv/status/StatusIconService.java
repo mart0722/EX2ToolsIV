@@ -140,6 +140,7 @@ public final class StatusIconService extends Service {
     private final ContentObserver brightnessObserver = new ContentObserver(handler) {
         @Override
         public void onChange(boolean selfChange) {
+            reconcileBrightnessReturn();
             scheduleBrightnessRefresh();
         }
     };
@@ -246,6 +247,7 @@ public final class StatusIconService extends Service {
         }
         getContentResolver().registerContentObserver(
                 Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS), false, brightnessObserver);
+        reconcileBrightnessReturn();
         Prefs.get(this).registerOnSharedPreferenceChangeListener(brightnessPrefsListener);
         scheduleBrightnessRefresh();
         handler.post(tick);
@@ -488,6 +490,10 @@ public final class StatusIconService extends Service {
         postStatusIcon(NOTIF_WIFI, ICON_WIFI, RANK_WIFI,
                 "StatusIcon_WifiApply", CHANNEL_WIFI,
                 getString(R.string.status_wifi_title), text, icon, pending);
+    }
+
+    private void reconcileBrightnessReturn() {
+        BrightnessActionReceiver.cancelReturnIfBrightnessChanged(this, SystemControls.readBrightnessValue(this));
     }
 
     private void scheduleBrightnessRefresh() {
