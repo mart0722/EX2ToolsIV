@@ -376,6 +376,13 @@
     <string name="widget_name_battery_range">АКБ и запас хода</string>
     <string name="widget_battery_range_desc">Заряд батареи и запас хода</string>
     <string name="widget_name_real_range">Реальный запас хода</string>
+    <string name="widget_name_cpu">Процессор</string>
+    <string name="widget_cpu_desc">Загрузка и температура процессора ГУ</string>
+    <string name="widget_cpu_load_label">Загрузка</string>
+    <string name="widget_cpu_temp_label">Температура</string>
+    <string name="widget_cpu_load_value">%1$d%%</string>
+    <string name="widget_cpu_temp_value">%1$d °C</string>
+    <string name="widget_cpu_unavailable">—</string>
     <string name="widget_real_range_desc">Оценка остатка километров по фактическому расходу</string>
     <string name="widget_real_range_title">По расходу</string>
     <string name="widget_real_range_missing">— км</string>

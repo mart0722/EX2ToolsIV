@@ -153,6 +153,13 @@ final class OverlayWidgetViews {
                         ? c.getString(R.string.widget_real_range_overlay_km, Math.round(rangeKm))
                         : c.getString(R.string.widget_real_range_missing));
                 break;
+            case WidgetsCommon.SIZE_CPU:
+                CpuTelemetry.Reading cpu = CpuTelemetry.latest();
+                text(root, R.id.tv_cpu_load,
+                        WidgetsRenderer.cpuValue(c, R.string.widget_cpu_load_value, cpu.loadPercent()));
+                text(root, R.id.tv_cpu_temp,
+                        WidgetsRenderer.cpuValue(c, R.string.widget_cpu_temp_value, cpu.temperatureCelsius()));
+                break;
             case WidgetsCommon.SIZE_APPS:
                 // Built once in create(); the selection only changes on restart.
                 break;

@@ -73,7 +73,7 @@ final class WidgetGrid {
         }
         for (int readout : new int[]{R.layout.widget_clock_classic_date,
                 R.layout.widget_clock_condensed_date, R.layout.widget_battery_range,
-                R.layout.widget_real_range}) {
+                R.layout.widget_real_range, R.layout.widget_cpu}) {
             FOOTPRINTS.put(readout, cells(2, 1));
         }
         FOOTPRINTS.put(R.layout.widget_speed, cells(2, 2));
@@ -200,6 +200,8 @@ final class WidgetGrid {
         } else if (layout == R.layout.widget_real_range) {
             textSize(views, scale, 30, R.id.tv_real_range);
             textSize(views, scale, 12, R.id.widget_title);
+        } else if (layout == R.layout.widget_cpu) {
+            scaleCpuText(views, scale);
         } else if (layout == R.layout.widget_lock) {
             size(views, scale, 64, R.id.img_lock);
         }
@@ -254,6 +256,8 @@ final class WidgetGrid {
         } else if (layout == R.layout.widget_real_range) {
             textSize(views, scale, 30, R.id.tv_real_range);
             textSize(views, scale, 12, R.id.widget_title);
+        } else if (layout == R.layout.widget_cpu) {
+            scaleCpuText(views, scale);
         } else if (layout == R.layout.widget_lock) {
             size(views, scale, 64, R.id.img_lock);
         }
@@ -265,6 +269,12 @@ final class WidgetGrid {
             views.setViewLayoutWidth(id, dp * scale, TypedValue.COMPLEX_UNIT_DIP);
             views.setViewLayoutHeight(id, dp * scale, TypedValue.COMPLEX_UNIT_DIP);
         }
+    }
+
+    private static void scaleCpuText(RemoteViews views, float scale) {
+        textSize(views, scale, 24, R.id.tv_cpu_load, R.id.tv_cpu_temp);
+        textSize(views, scale, 12, R.id.widget_title);
+        textSize(views, scale, 11, R.id.tv_cpu_load_label, R.id.tv_cpu_temp_label);
     }
 
     private static void textSize(RemoteViews views, float scale, int sp, int... ids) {

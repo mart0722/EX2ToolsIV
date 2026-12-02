@@ -56,6 +56,7 @@ public final class WidgetUpdateService extends Service {
             RecircWidgetProvider.class,
             BatteryRangeWidgetProvider.class,
             RealRangeWidgetProvider.class,
+            CpuWidgetProvider.class,
             WipersWidgetProvider.class,
             PowerOffWidgetProvider.class,
             LockWidgetProvider.class
@@ -315,6 +316,11 @@ public final class WidgetUpdateService extends Service {
                 c -> WidgetsRenderer.batteryRange(c, soc,
                         Float.isNaN(displayRange) ? null : displayRange, energyKwh));
         any |= update(awm, realRangeIds, c -> WidgetsRenderer.realRange(c, learnedKm));
+        int[] cpuIds = ids(awm, CpuWidgetProvider.class);
+        if (cpuIds.length > 0) {
+            CpuTelemetry.Reading cpu = CpuTelemetry.sample(this);
+            any |= update(awm, cpuIds, c -> WidgetsRenderer.cpu(c, cpu));
+        }
         any |= update(awm, ids(awm, WipersWidgetProvider.class), WidgetsRenderer::wipers);
         any |= update(awm, ids(awm, PowerOffWidgetProvider.class), WidgetsRenderer::powerOff);
         any |= update(awm, lockIds, WidgetsRenderer::lock);
