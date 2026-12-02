@@ -287,6 +287,7 @@ public final class SettingsFragment extends Fragment {
         switchComfort.setOnCheckedChangeListener((b, checked) -> {
             if (binding) return;
             Prefs.setComfortRestore(c, checked);
+            com.ex2tools.iv.service.ComfortRestoreService.sync(c);
         });
 
         switchClimate.setChecked(Prefs.climateEnabled(c));
