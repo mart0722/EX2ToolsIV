@@ -47,6 +47,8 @@ public final class WidgetsCommon {
     public static final String TRIP_RESET_DIALOG = "com.ex2tools.iv.widget.TRIP_RESET_DIALOG";
     public static final String SEAT_DRIVER_CYCLE = "com.ex2tools.iv.widget.SEAT_DRIVER_CYCLE";
     public static final String SEAT_PASSENGER_CYCLE = "com.ex2tools.iv.widget.SEAT_PASSENGER_CYCLE";
+    static final String SEAT_DRIVER_OFF = "com.ex2tools.iv.widget.SEAT_DRIVER_OFF";
+    static final String SEAT_PASSENGER_OFF = "com.ex2tools.iv.widget.SEAT_PASSENGER_OFF";
     public static final String REFRESH_OPACITY = "com.ex2tools.iv.widget.REFRESH_OPACITY";
     public static final String WHEEL_MODE_ENTERED = "com.ex2tools.iv.widget.WHEEL_MODE_ENTERED";
     public static final String WHEEL_MODE_EXITED = "com.ex2tools.iv.widget.WHEEL_MODE_EXITED";

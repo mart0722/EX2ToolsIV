@@ -564,6 +564,12 @@ public final class WidgetUpdateService extends Service {
             case WidgetsCommon.SEAT_PASSENGER_CYCLE:
                 WidgetsCommon.cycleSeat(this, 4);
                 break;
+            case WidgetsCommon.SEAT_DRIVER_OFF:
+                WidgetsCommon.setSeatHeat(this, 1, 0);
+                break;
+            case WidgetsCommon.SEAT_PASSENGER_OFF:
+                WidgetsCommon.setSeatHeat(this, 4, 0);
+                break;
             default:
                 break;
         }
