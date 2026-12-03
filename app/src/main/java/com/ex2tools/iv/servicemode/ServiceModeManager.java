@@ -268,6 +268,7 @@ public final class ServiceModeManager {
         }
         try {
             DriveRegenWatchService.stop(c);
+            com.ex2tools.iv.service.ComfortRestoreService.stop(c);
         } catch (Throwable ignored) {
         }
         try {
@@ -305,6 +306,7 @@ public final class ServiceModeManager {
         }
         try {
             DriveRegenWatchService.sync(c);
+            com.ex2tools.iv.service.ComfortRestoreService.sync(c);
         } catch (Throwable t) {
             LogStore.add(c, "restore drive watch failed: " + t);
         }

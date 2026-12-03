@@ -153,6 +153,13 @@ final class OverlayWidgetViews {
                         ? c.getString(R.string.widget_real_range_overlay_km, Math.round(rangeKm))
                         : c.getString(R.string.widget_real_range_missing));
                 break;
+            case WidgetsCommon.SIZE_CPU:
+                CpuTelemetry.Reading cpu = CpuTelemetry.latest();
+                text(root, R.id.tv_cpu_load,
+                        WidgetsRenderer.cpuValue(c, R.string.widget_cpu_load_value, cpu.loadPercent()));
+                text(root, R.id.tv_cpu_temp,
+                        WidgetsRenderer.cpuValue(c, R.string.widget_cpu_temp_value, cpu.temperatureCelsius()));
+                break;
             case WidgetsCommon.SIZE_APPS:
                 // Built once in create(); the selection only changes on restart.
                 break;
@@ -291,8 +298,10 @@ final class OverlayWidgetViews {
                 click(c, root, R.id.chip_wheel_heat, WidgetsCommon.WHEEL_HEAT_TOGGLE);
                 click(c, root, R.id.chip_front_rear_defrost, WidgetsCommon.REAR_DEFROST_TOGGLE);
                 click(c, root, R.id.chip_windshield_heat, WidgetsCommon.WINDSHIELD_HEAT_TOGGLE);
-                click(c, root, R.id.chip_seat_heat_driver, WidgetsCommon.SEAT_DRIVER_CYCLE);
-                click(c, root, R.id.chip_seat_heat_passenger, WidgetsCommon.SEAT_PASSENGER_CYCLE);
+                seatHeatClicks(c, root, R.id.chip_seat_heat_driver,
+                        WidgetsCommon.SEAT_DRIVER_CYCLE, WidgetsCommon.SEAT_DRIVER_OFF);
+                seatHeatClicks(c, root, R.id.chip_seat_heat_passenger,
+                        WidgetsCommon.SEAT_PASSENGER_CYCLE, WidgetsCommon.SEAT_PASSENGER_OFF);
                 break;
             case WidgetsCommon.SIZE_WIPERS:
                 click(c, root, R.id.chip_wipers, WidgetsCommon.WIPERS_TOGGLE);
@@ -936,6 +945,16 @@ final class OverlayWidgetViews {
         View v = root.findViewById(id);
         if (v == null) return;
         v.setOnClickListener(x -> startAction(c, action));
+    }
+
+    private static void seatHeatClicks(Context c, View root, int id, String cycle, String off) {
+        View seat = root.findViewById(id);
+        if (seat == null) return;
+        seat.setOnClickListener(v -> startAction(c, cycle));
+        seat.setOnLongClickListener(v -> {
+            startAction(c, off);
+            return true;
+        });
     }
 
     private static void clickParent(Context c, View root, int id, String action) {

@@ -86,8 +86,10 @@ public final class OverlayWidgetService extends Service {
             }
         }
     }
-    private final ExecutorService speedIo = Executors.newSingleThreadExecutor();
+    private final ExecutorService telemetryIo = Executors.newSingleThreadExecutor();
     private final AtomicBoolean speedBusy = new AtomicBoolean();
+    private final AtomicBoolean cpuBusy = new AtomicBoolean();
+    private long lastCpuSampleAt = -CpuTelemetry.SAMPLE_MS;
     private volatile float speedTrip;
     private volatile long speedTripAt;
 
@@ -143,6 +145,9 @@ public final class OverlayWidgetService extends Service {
                 boolean show = active && visible;
                 if (show) {
                     boolean created = ensure(spec);
+                    if (WidgetsCommon.SIZE_CPU.equals(spec.key) && spec.view != null) {
+                        requestCpuSample(spec);
+                    }
                     if (WidgetsCommon.SIZE_OUTSIDE_TEMP.equals(spec.key)
                             || WidgetsCommon.SIZE_OUTSIDE_TEMP_WIDE.equals(spec.key)) {
                         // Keep polling even when the vehicle sends no temperature events.
@@ -192,7 +197,7 @@ public final class OverlayWidgetService extends Service {
             if (target != null && target.view != null && target.speedView != null
                     && !speedBusy.get()) {
                 speedBusy.set(true);
-                speedIo.execute(() -> {
+                telemetryIo.execute(() -> {
                     float kmh = WidgetsCommon.readSpeed(OverlayWidgetService.this);
                     long now = System.currentTimeMillis();
                     if (now - speedTripAt > 2000L) {
@@ -323,7 +328,7 @@ public final class OverlayWidgetService extends Service {
         for (OverlaySpec spec : specs) {
             remove(spec);
         }
-        speedIo.shutdownNow();
+        telemetryIo.shutdownNow();
         stopForeground(true);
         super.onDestroy();
     }
@@ -401,7 +406,8 @@ public final class OverlayWidgetService extends Service {
             lp.gravity = Gravity.TOP | Gravity.START;
             lp.x = Prefs.overlayX(this, spec.key, spec.defaultX);
             lp.y = Prefs.overlayY(this, spec.key, spec.defaultY);
-            if (glass || vertical || apps || largeSpeed || WidgetsCommon.SIZE_REAL_RANGE.equals(spec.key)) {
+            if (glass || vertical || apps || largeSpeed || WidgetsCommon.SIZE_REAL_RANGE.equals(spec.key)
+                    || WidgetsCommon.SIZE_CPU.equals(spec.key)) {
                 lp.x = Math.max(0, Math.min(metrics.widthPixels - width, lp.x));
                 lp.y = Math.max(0, Math.min(metrics.heightPixels - height, lp.y));
             }
@@ -518,6 +524,22 @@ public final class OverlayWidgetService extends Service {
                 occupied, metrics.widthPixels, metrics.heightPixels, step);
         lp.x = target.left;
         lp.y = target.top;
+    }
+
+    private void requestCpuSample(OverlaySpec spec) {
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastCpuSampleAt < CpuTelemetry.SAMPLE_MS || !cpuBusy.compareAndSet(false, true)) return;
+        lastCpuSampleAt = now;
+        telemetryIo.execute(() -> {
+            try {
+                CpuTelemetry.sample(this);
+                handler.post(() -> {
+                    if (!destroyed && spec.view != null) update(spec);
+                });
+            } finally {
+                cpuBusy.set(false);
+            }
+        });
     }
 
     private void update(OverlaySpec spec) {
@@ -828,6 +850,7 @@ public final class OverlayWidgetService extends Service {
                     WidgetsCommon.SIZE_WHEEL_HEAT,
                     WidgetsCommon.SIZE_BATTERY_RANGE,
                     WidgetsCommon.SIZE_REAL_RANGE,
+                    WidgetsCommon.SIZE_CPU,
                     WidgetsCommon.SIZE_WIPERS,
                     WidgetsCommon.SIZE_POWER_OFF,
                     WidgetsCommon.SIZE_LOCK,

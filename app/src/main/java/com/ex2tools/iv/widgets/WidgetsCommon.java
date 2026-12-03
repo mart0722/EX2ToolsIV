@@ -47,6 +47,8 @@ public final class WidgetsCommon {
     public static final String TRIP_RESET_DIALOG = "com.ex2tools.iv.widget.TRIP_RESET_DIALOG";
     public static final String SEAT_DRIVER_CYCLE = "com.ex2tools.iv.widget.SEAT_DRIVER_CYCLE";
     public static final String SEAT_PASSENGER_CYCLE = "com.ex2tools.iv.widget.SEAT_PASSENGER_CYCLE";
+    static final String SEAT_DRIVER_OFF = "com.ex2tools.iv.widget.SEAT_DRIVER_OFF";
+    static final String SEAT_PASSENGER_OFF = "com.ex2tools.iv.widget.SEAT_PASSENGER_OFF";
     public static final String REFRESH_OPACITY = "com.ex2tools.iv.widget.REFRESH_OPACITY";
     public static final String WHEEL_MODE_ENTERED = "com.ex2tools.iv.widget.WHEEL_MODE_ENTERED";
     public static final String WHEEL_MODE_EXITED = "com.ex2tools.iv.widget.WHEEL_MODE_EXITED";
@@ -69,6 +71,7 @@ public final class WidgetsCommon {
     public static final String SIZE_SPEED = "speed";
     public static final String SIZE_BATTERY_RANGE = "battery_range";
     public static final String SIZE_REAL_RANGE = "real_range";
+    public static final String SIZE_CPU = "cpu";
     static final String WIPERS_TOGGLE = "com.ex2tools.iv.widgets.WIPERS_TOGGLE";
 
     public static final String SIZE_WIPERS = "wipers";
@@ -428,7 +431,7 @@ public final class WidgetsCommon {
         ClimateController.get().setWheelHeat(value);
     }
 
-    public static void setWheelHeatLevel(Context c, int level) {
+    public static synchronized void setWheelHeatLevel(Context c, int level) {
         Prefs.setSavedWheelHeat(c, level);
         ClimateController.get().setWheelHeatLevel(level);
     }
@@ -439,7 +442,7 @@ public final class WidgetsCommon {
         return result != null && result.ok();
     }
 
-    public static com.ex2tools.iv.vehicle.CommandDispatcher.Result setSeatHeat(Context c, int area, int level) {
+    public static synchronized com.ex2tools.iv.vehicle.CommandDispatcher.Result setSeatHeat(Context c, int area, int level) {
         int value = Math.max(0, Math.min(3, level));
         if (area == 4) {
             pendingSeatPassenger = value;
@@ -507,15 +510,15 @@ public final class WidgetsCommon {
         ClimateController.get().toggleWindshieldHeat();
     }
 
-    public static void toggleWheelHeat(Context c) {
+    public static synchronized void toggleWheelHeat(Context c) {
         Boolean on = readWheelHeat();
         if (Prefs.wheelHeatPending(c) || Boolean.TRUE.equals(on)) {
             Prefs.setWheelHeatPending(c, false);
             Prefs.setWheelHeatRetryAt(c, 0L);
-            setWheelHeat(c, false);
+            setWheelHeatLevel(c, 0);
             LogStore.add(c, "wheel heat: off requested");
         } else {
-            setWheelHeat(c, true);
+            setWheelHeatLevel(c, 1);
             Prefs.setWheelHeatPending(c, true);
             Prefs.setWheelHeatPendingAt(c, System.currentTimeMillis());
             Prefs.setWheelHeatRetryAt(c, 0L);
@@ -531,7 +534,7 @@ public final class WidgetsCommon {
      * Обогрев руля машина включает только в D. Запрос из виджета запоминается и
      * повторяется при переходе в D; когда чтение подтвердило включение — снимаем.
      */
-    public static void checkWheelPending(Context c) {
+    public static synchronized void checkWheelPending(Context c) {
         if (!Prefs.wheelHeatPending(c)) return;
         long now = System.currentTimeMillis();
         long at = Prefs.wheelHeatPendingAt(c);

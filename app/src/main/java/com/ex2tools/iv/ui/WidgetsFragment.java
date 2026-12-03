@@ -70,6 +70,7 @@ public final class WidgetsFragment extends Fragment {
             WidgetsCommon.SIZE_WHEEL_HEAT,
             WidgetsCommon.SIZE_BATTERY_RANGE,
             WidgetsCommon.SIZE_REAL_RANGE,
+            WidgetsCommon.SIZE_CPU,
             WidgetsCommon.SIZE_WIPERS,
             WidgetsCommon.SIZE_POWER_OFF,
             WidgetsCommon.SIZE_LOCK,
@@ -915,7 +916,8 @@ public final class WidgetsFragment extends Fragment {
                 refresh();
                 OverlayWidgetService.sync(context);
                 if (checked && (WidgetsCommon.SIZE_APPS.equals(key)
-                        || WidgetsCommon.SIZE_REAL_RANGE.equals(key)) && requestOverlayPermission()) {
+                        || WidgetsCommon.SIZE_REAL_RANGE.equals(key)
+                        || WidgetsCommon.SIZE_CPU.equals(key)) && requestOverlayPermission()) {
                     return;
                 }
                 if (checked && WidgetsCommon.SIZE_APPS.equals(key) && Prefs.overlayApps(context).isEmpty()) {

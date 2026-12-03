@@ -476,6 +476,29 @@ public final class WidgetsRenderer {
                 : c.getString(R.string.widget_real_range_missing);
     }
 
+    static RemoteViews cpu(Context c, CpuTelemetry.Reading reading) {
+        RemoteViews views = new RemoteViews(c.getPackageName(), R.layout.widget_cpu);
+        bg(views, c);
+        titles(views, c, R.id.widget_title);
+        Context theme = OverlayWidgetViews.themeContext(c);
+        int primary = theme.getColor(R.color.wg_text);
+        int secondary = theme.getColor(R.color.wg_text2);
+        views.setTextColor(R.id.tv_cpu_load, primary);
+        views.setTextColor(R.id.tv_cpu_temp, primary);
+        views.setTextColor(R.id.widget_title, secondary);
+        views.setTextColor(R.id.tv_cpu_load_label, secondary);
+        views.setTextColor(R.id.tv_cpu_temp_label, secondary);
+        views.setTextViewText(R.id.tv_cpu_load,
+                cpuValue(c, R.string.widget_cpu_load_value, reading.loadPercent()));
+        views.setTextViewText(R.id.tv_cpu_temp,
+                cpuValue(c, R.string.widget_cpu_temp_value, reading.temperatureCelsius()));
+        return views;
+    }
+
+    static String cpuValue(Context c, int format, Integer value) {
+        return value == null ? c.getString(R.string.widget_cpu_unavailable) : c.getString(format, value);
+    }
+
     private static void titles(RemoteViews v, Context c, int... titleIds) {
         int visibility = Prefs.widgetTitles(c) ? View.VISIBLE : View.GONE;
         for (int id : titleIds) v.setViewVisibility(id, visibility);
