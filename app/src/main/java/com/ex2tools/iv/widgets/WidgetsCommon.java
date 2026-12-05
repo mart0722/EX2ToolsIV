@@ -47,8 +47,8 @@ public final class WidgetsCommon {
     public static final String TRIP_RESET_DIALOG = "com.ex2tools.iv.widget.TRIP_RESET_DIALOG";
     public static final String SEAT_DRIVER_CYCLE = "com.ex2tools.iv.widget.SEAT_DRIVER_CYCLE";
     public static final String SEAT_PASSENGER_CYCLE = "com.ex2tools.iv.widget.SEAT_PASSENGER_CYCLE";
-    static final String SEAT_DRIVER_OFF = "com.ex2tools.iv.widget.SEAT_DRIVER_OFF";
-    static final String SEAT_PASSENGER_OFF = "com.ex2tools.iv.widget.SEAT_PASSENGER_OFF";
+    static final String SEAT_DRIVER_TOGGLE_MAX = "com.ex2tools.iv.widget.SEAT_DRIVER_TOGGLE_MAX";
+    static final String SEAT_PASSENGER_TOGGLE_MAX = "com.ex2tools.iv.widget.SEAT_PASSENGER_TOGGLE_MAX";
     public static final String REFRESH_OPACITY = "com.ex2tools.iv.widget.REFRESH_OPACITY";
     public static final String WHEEL_MODE_ENTERED = "com.ex2tools.iv.widget.WHEEL_MODE_ENTERED";
     public static final String WHEEL_MODE_EXITED = "com.ex2tools.iv.widget.WHEEL_MODE_EXITED";
@@ -566,6 +566,12 @@ public final class WidgetsCommon {
         Integer current = readSeatHeat(area);
         int value = current == null ? 0 : Math.max(0, Math.min(3, current));
         return setSeatHeat(c, area, (value + 1) % 4);
+    }
+
+    static synchronized void toggleSeatMax(Context c, int area) {
+        Integer current = readSeatHeat(area);
+        int level = current != null ? current : Prefs.savedSeatHeat(c, area);
+        setSeatHeat(c, area, level == 0 ? 3 : 0);
     }
 
     public static int ventLabel(int mode) {
