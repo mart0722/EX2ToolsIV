@@ -299,9 +299,9 @@ final class OverlayWidgetViews {
                 click(c, root, R.id.chip_front_rear_defrost, WidgetsCommon.REAR_DEFROST_TOGGLE);
                 click(c, root, R.id.chip_windshield_heat, WidgetsCommon.WINDSHIELD_HEAT_TOGGLE);
                 seatHeatClicks(c, root, R.id.chip_seat_heat_driver,
-                        WidgetsCommon.SEAT_DRIVER_CYCLE, WidgetsCommon.SEAT_DRIVER_OFF);
+                        WidgetsCommon.SEAT_DRIVER_CYCLE, WidgetsCommon.SEAT_DRIVER_TOGGLE_MAX);
                 seatHeatClicks(c, root, R.id.chip_seat_heat_passenger,
-                        WidgetsCommon.SEAT_PASSENGER_CYCLE, WidgetsCommon.SEAT_PASSENGER_OFF);
+                        WidgetsCommon.SEAT_PASSENGER_CYCLE, WidgetsCommon.SEAT_PASSENGER_TOGGLE_MAX);
                 break;
             case WidgetsCommon.SIZE_WIPERS:
                 click(c, root, R.id.chip_wipers, WidgetsCommon.WIPERS_TOGGLE);
@@ -947,12 +947,12 @@ final class OverlayWidgetViews {
         v.setOnClickListener(x -> startAction(c, action));
     }
 
-    private static void seatHeatClicks(Context c, View root, int id, String cycle, String off) {
+    private static void seatHeatClicks(Context c, View root, int id, String cycle, String toggleMax) {
         View seat = root.findViewById(id);
         if (seat == null) return;
         seat.setOnClickListener(v -> startAction(c, cycle));
         seat.setOnLongClickListener(v -> {
-            startAction(c, off);
+            startAction(c, toggleMax);
             return true;
         });
     }
