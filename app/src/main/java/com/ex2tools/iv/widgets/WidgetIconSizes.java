@@ -18,7 +18,10 @@ public final class WidgetIconSizes {
                 || layout == R.layout.widget_wheel_heat
                 || layout == R.layout.widget_windshield_heat
                 || layout == R.layout.widget_wipers
-                || layout == R.layout.widget_power_off;
+                || layout == R.layout.widget_power_off
+                || layout == R.layout.widget_volume
+                || layout == R.layout.widget_mute
+                || layout == R.layout.widget_player;
     }
 
     public static boolean supportsOverlay(String key) {

@@ -65,6 +65,11 @@ public final class BodyController {
         return submitInt(CarProps.SPEED_AUTO_LOCK, 0, enabled ? 2 : 1);
     }
 
+    /** Моментальный запрос замков: 1 — закрыть, 3 — открыть. */
+    public CommandDispatcher.Result setDoorsLock(boolean lock) {
+        return submitInt(CarProps.ALL_DOORS_LOCK_REQUEST, 0, lock ? 1 : 3);
+    }
+
     public CommandDispatcher.Result setDayNight(boolean night) {
         int value = night ? CarProps.DAY_NIGHT_NIGHT : CarProps.DAY_NIGHT_DAY;
         return submitInt(CarProps.DAY_NIGHT_SETTING, 0, value);

@@ -19,12 +19,14 @@ public final class App extends Application {
     public static final String CH_WIDGETS = "ex2_widgets";
     public static final String CH_VOICE = "ex2_voice";
     public static final String CH_CLIMATE = "ex2_climate";
+    public static final String CH_SCENARIOS = "ex2_scenarios";
     public static final String CH_CRASH = "ex2_crash";
 
     @Override
     public void onCreate() {
         super.onCreate();
         installCrashLogger();
+        applyOverlayToggleDefaultOff();
         try {
             int mode = Prefs.themeMode(this);
             androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
@@ -49,10 +51,26 @@ public final class App extends Application {
             nm.createNotificationChannel(channel(CH_WIDGETS, getString(R.string.widget_channel)));
             nm.createNotificationChannel(channel(CH_VOICE, getString(R.string.voice_channel)));
             nm.createNotificationChannel(channel(CH_CLIMATE, getString(R.string.climate_channel)));
+            nm.createNotificationChannel(channel(CH_SCENARIOS, getString(R.string.scenarios_channel)));
             NotificationChannel crash = new NotificationChannel(CH_CRASH, "Ошибки EX2ToolsIV",
                     NotificationManager.IMPORTANCE_HIGH);
             crash.setShowBadge(true);
             nm.createNotificationChannel(crash);
+        }
+    }
+
+    private void applyOverlayToggleDefaultOff() {
+        try {
+            android.content.SharedPreferences prefs = Prefs.get(this);
+            if (!prefs.getBoolean("status_overlay_toggle_default_off_applied", false)) {
+                prefs.edit()
+                        .putBoolean("status_overlay_toggle_enabled", false)
+                        .putBoolean("status_overlay_toggle_default_off_applied", true)
+                        .apply();
+                LogStore.add(this, "status overlay toggle default off");
+            }
+        } catch (Throwable t) {
+            LogStore.add(this, "status overlay default migration failed: " + t);
         }
     }
 

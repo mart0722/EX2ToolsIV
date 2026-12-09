@@ -63,7 +63,7 @@ public final class WidgetCatalog {
         add(WidgetsCommon.SIZE_TEMP, R.string.widgets_size_temp,
                 R.layout.widget_temperature, 260, 150, 300, 40);
         add(WidgetsCommon.SIZE_VENT, R.string.widgets_size_vent,
-                R.layout.widget_hvac_direction, 420, 180, 40, 280);
+                R.layout.widget_hvac_direction, 420, 150, 40, 280);
         add(WidgetsCommon.SIZE_VENT_FAN, R.string.widgets_size_vent_fan,
                 R.layout.widget_hvac_direction_fan, 420, 260, 40, 520);
         add(WidgetsCommon.SIZE_HEATING, R.string.widgets_size_heating,
@@ -80,6 +80,12 @@ public final class WidgetCatalog {
                 R.layout.widget_real_range, 192, 96, 470, 170);
         add(WidgetsCommon.SIZE_CPU, R.string.widget_name_cpu,
                 R.layout.widget_cpu, 192, 96, 470, 275);
+        add(WidgetsCommon.SIZE_VOLUME, R.string.widget_name_volume,
+                R.layout.widget_volume, 300, 120, 40, 820);
+        add(WidgetsCommon.SIZE_MUTE, R.string.widget_name_mute,
+                R.layout.widget_mute, 160, 120, 360, 820);
+        add(WidgetsCommon.SIZE_PLAYER, R.string.widget_name_player,
+                R.layout.widget_player, 420, 150, 40, 960);
         add(WidgetsCommon.SIZE_WIPERS, R.string.widget_name_wipers,
                 R.layout.widget_wipers, 127, 91, 650, 420);
         add(WidgetsCommon.SIZE_POWER_OFF, R.string.widget_name_power_off,

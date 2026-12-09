@@ -499,6 +499,48 @@ public final class WidgetsRenderer {
         return value == null ? c.getString(R.string.widget_cpu_unavailable) : c.getString(format, value);
     }
 
+    static RemoteViews volume(Context c, int percent) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_volume);
+        bg(v, c);
+        titles(v, c, R.id.widget_title);
+        Context theme = OverlayWidgetViews.themeContext(c);
+        int primary = theme.getColor(R.color.wg_text);
+        int secondary = theme.getColor(R.color.wg_text2);
+        boolean transparent = Prefs.widgetBgOpacity(c) < 10;
+        int control = WidgetAppearance.controlBackground(theme, transparent, R.drawable.bg_wg_round);
+        v.setInt(R.id.btn_volume_minus, "setBackgroundResource", control);
+        v.setInt(R.id.btn_volume_plus, "setBackgroundResource", control);
+        v.setTextColor(R.id.btn_volume_minus, primary);
+        v.setTextColor(R.id.btn_volume_plus, primary);
+        v.setTextColor(R.id.tv_volume_value, primary);
+        v.setTextColor(R.id.widget_title, secondary);
+        v.setTextViewText(R.id.widget_title, c.getString(R.string.widget_name_volume));
+        v.setTextViewText(R.id.tv_volume_value,
+                c.getString(R.string.widget_volume_value, Math.max(0, Math.min(100, percent))));
+        click(v, c, R.id.btn_volume_minus, WidgetsCommon.VOLUME_MINUS);
+        click(v, c, R.id.btn_volume_plus, WidgetsCommon.VOLUME_PLUS);
+        return v;
+    }
+
+    static RemoteViews mute(Context c, boolean muted) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_mute);
+        bg(v, c);
+        Context theme = OverlayWidgetViews.themeContext(c);
+        boolean transparent = Prefs.widgetBgOpacity(c) < 10;
+        v.setInt(R.id.chip_mute, "setBackgroundResource",
+                WidgetAppearance.chipBackground(theme, transparent, muted,
+                        WidgetAppearance.ACCENT_RED));
+        v.setInt(R.id.img_mute, "setImageResource", muted
+                ? R.drawable.ic_widget_volume_mute : R.drawable.ic_widget_volume);
+        v.setInt(R.id.img_mute, "setColorFilter", theme.getColor(R.color.wg_text));
+        v.setTextColor(R.id.txt_mute,
+                WidgetAppearance.chipTextColor(theme, muted, WidgetAppearance.ACCENT_RED));
+        v.setTextViewText(R.id.txt_mute, c.getString(muted
+                ? R.string.wg_mute_off : R.string.wg_mute_on));
+        click(v, c, R.id.chip_mute, WidgetsCommon.VOLUME_MUTE_TOGGLE);
+        return v;
+    }
+
     private static void titles(RemoteViews v, Context c, int... titleIds) {
         int visibility = Prefs.widgetTitles(c) ? View.VISIBLE : View.GONE;
         for (int id : titleIds) v.setViewVisibility(id, visibility);

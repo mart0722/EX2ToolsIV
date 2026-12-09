@@ -74,7 +74,9 @@ public final class ComfortRestoreService extends Service {
         startForeground(NotificationHelper.ID_COMFORT,
                 NotificationHelper.comfort(this));
         try {
-            ContextCompat.registerReceiver(this, wakeReceiver, new IntentFilter(Intent.ACTION_SCREEN_ON),
+            IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_ON);
+            filter.addAction(Intent.ACTION_USER_PRESENT);
+            ContextCompat.registerReceiver(this, wakeReceiver, filter,
                     ContextCompat.RECEIVER_NOT_EXPORTED);
             wakeReceiverRegistered = true;
         } catch (RuntimeException e) {
@@ -102,15 +104,14 @@ public final class ComfortRestoreService extends Service {
             while (!Thread.currentThread().isInterrupted() && enabled(this)) {
                 if (state.ensure(this)) {
                     Boolean ignitionOn = Telemetry.ignitionOn();
-                    if (Boolean.FALSE.equals(ignitionOn)) {
-                        ignitionWasOff = true;
-                        cycle = null;
-                    } else if (!ignitionWasOff || Boolean.TRUE.equals(ignitionOn)) {
-                        boolean woke = wakeRequested.getAndSet(false);
-                        if (woke || ignitionWasOff) cycle = new RestoreCycle();
-                        ignitionWasOff = false;
-                        if (cycle != null && cycle.advance(state)) cycle = null;
+                    boolean ignitionOff = Boolean.FALSE.equals(ignitionOn);
+                    boolean woke = wakeRequested.getAndSet(false);
+                    if (woke || (ignitionWasOff && !ignitionOff)) {
+                        cycle = new RestoreCycle();
+                        LogStore.add(this, "comfort restore: wake");
                     }
+                    ignitionWasOff = ignitionOff;
+                    if (cycle != null && cycle.advance(state)) cycle = null;
                 }
                 Thread.sleep(POLL_MS);
             }

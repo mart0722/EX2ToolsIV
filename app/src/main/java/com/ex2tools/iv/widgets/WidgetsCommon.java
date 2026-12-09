@@ -72,7 +72,14 @@ public final class WidgetsCommon {
     public static final String SIZE_BATTERY_RANGE = "battery_range";
     public static final String SIZE_REAL_RANGE = "real_range";
     public static final String SIZE_CPU = "cpu";
+    public static final String SIZE_VOLUME = "volume";
+    public static final String SIZE_MUTE = "mute";
+    public static final String SIZE_PLAYER = "player";
     static final String WIPERS_TOGGLE = "com.ex2tools.iv.widgets.WIPERS_TOGGLE";
+
+    public static final String VOLUME_MINUS = "com.ex2tools.iv.widget.VOLUME_MINUS";
+    public static final String VOLUME_PLUS = "com.ex2tools.iv.widget.VOLUME_PLUS";
+    public static final String VOLUME_MUTE_TOGGLE = "com.ex2tools.iv.widget.VOLUME_MUTE_TOGGLE";
 
     public static final String SIZE_WIPERS = "wipers";
     public static final String SIZE_POWER_OFF = "power_off";

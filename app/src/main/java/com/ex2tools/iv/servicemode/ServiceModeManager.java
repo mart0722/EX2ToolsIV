@@ -29,6 +29,7 @@ import com.ex2tools.iv.status.StatusIconService;
 import com.ex2tools.iv.status.TripResetService;
 import com.ex2tools.iv.tasks.TaskManagerButtonService;
 import com.ex2tools.iv.voice.VoiceService;
+import com.ex2tools.iv.widgets.OverlayWidgetService;
 import com.ex2tools.iv.widgets.WidgetUpdateService;
 
 import java.util.ArrayList;
@@ -250,10 +251,16 @@ public final class ServiceModeManager {
         } catch (Throwable ignored) {
         }
         try {
+            WidgetUpdateService.hideAll(c);
             WidgetUpdateService.stop(c);
             com.ex2tools.iv.body.WipersOnLockService.stop(c);
         } catch (Throwable ignored) {
         }
+        try {
+            OverlayWidgetService.stop(c);
+        } catch (Throwable ignored) {
+        }
+        com.ex2tools.iv.scenarios.ScenarioService.stop(c);
         try {
             ScreenshotButtonService.stop(c);
         } catch (Throwable ignored) {
@@ -295,6 +302,12 @@ public final class ServiceModeManager {
             LogStore.add(c, "restore widgets failed: " + t);
         }
         try {
+            OverlayWidgetService.sync(c);
+        } catch (Throwable t) {
+            LogStore.add(c, "restore overlay widgets failed: " + t);
+        }
+        com.ex2tools.iv.scenarios.ScenarioService.sync(c);
+        try {
             ScreenshotButtonService.sync(c);
         } catch (Throwable t) {
             LogStore.add(c, "restore screenshot button failed: " + t);
@@ -335,7 +348,8 @@ public final class ServiceModeManager {
                     NotificationHelper.ID_WIDGETS,
                     NotificationHelper.ID_DRIVE_WATCH,
                     NotificationHelper.ID_TRIP_RESET,
-                    NotificationHelper.ID_VOICE}) {
+                    NotificationHelper.ID_VOICE,
+                    NotificationHelper.ID_SCENARIOS}) {
                 nm.cancel(id);
             }
         } catch (Throwable ignored) {

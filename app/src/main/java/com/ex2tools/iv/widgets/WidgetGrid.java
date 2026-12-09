@@ -77,6 +77,7 @@ final class WidgetGrid {
             FOOTPRINTS.put(readout, cells(2, 1));
         }
         FOOTPRINTS.put(R.layout.widget_speed, cells(2, 2));
+        FOOTPRINTS.put(R.layout.widget_player, cells(4, 2));
         FOOTPRINTS.put(R.layout.widget_clock_large, cells(3, 2));
         FOOTPRINTS.put(R.layout.widget_clock_large_overlay, cells(3, 2));
         FOOTPRINTS.put(R.layout.widget_outside_temp, cells(1, 1));

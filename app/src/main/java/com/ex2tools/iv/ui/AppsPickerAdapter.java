@@ -35,11 +35,17 @@ public final class AppsPickerAdapter extends RecyclerView.Adapter<AppsPickerAdap
     private final List<InstalledApp> items = new ArrayList<>();
     private final LinkedHashSet<String> selected;
     private final Listener listener;
+    private final int maxSelected;
     private String query = "";
 
     public AppsPickerAdapter(LinkedHashSet<String> selected, Listener listener) {
+        this(selected, listener, MAX_SELECTED);
+    }
+
+    public AppsPickerAdapter(LinkedHashSet<String> selected, Listener listener, int maxSelected) {
         this.selected = selected;
         this.listener = listener;
+        this.maxSelected = maxSelected;
     }
 
     public void setItems(List<InstalledApp> list) {
@@ -100,7 +106,7 @@ public final class AppsPickerAdapter extends RecyclerView.Adapter<AppsPickerAdap
         if (selected.contains(pkg)) {
             selected.remove(pkg);
         } else {
-            if (selected.size() >= MAX_SELECTED) {
+            if (maxSelected > 0 && selected.size() >= maxSelected) {
                 notifyItemChanged(position);
                 if (listener != null) listener.onLimitReached();
                 return;

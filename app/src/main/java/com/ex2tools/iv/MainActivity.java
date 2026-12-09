@@ -58,32 +58,33 @@ public final class MainActivity extends AppCompatActivity {
     private Runnable carTick;
     private final List<View> navViews = new ArrayList<>();
     private View climateNav;
+    private View scenariosNav;
 
-    private final Fragment[] fragments = new Fragment[11];
-    private final Drawable[] heroDrawables = new Drawable[11];
+    private final Fragment[] fragments = new Fragment[12];
+    private final Drawable[] heroDrawables = new Drawable[12];
     private static final String[] TAGS = {"overview", "settings", "status", "voice", "widgets",
-            "sounds", "apps", "service", "steering", "info", "climate"};
+            "sounds", "apps", "service", "steering", "info", "climate", "scenarios"};
 
     private static final int[] HERO_BG = {
             R.drawable.hero_overview, R.drawable.hero_settings, R.drawable.hero_status,
             R.drawable.hero_voice, R.drawable.hero_status, R.drawable.hero_sounds,
-            0, 0, R.drawable.hero_steering, 0, 0
+            0, 0, R.drawable.hero_steering, 0, 0, 0
     };
 
-    private static final int[] NAV_ORDER = {0, 1, 6, 8, 4, 2, 3, 5, 7, 9, 10};
+    private static final int[] NAV_ORDER = {0, 1, 6, 8, 4, 2, 3, 5, 7, 11, 9, 10};
 
     private static final int[] ICONS = {
             R.drawable.ic_dashboard, R.drawable.ic_settings, R.drawable.ic_status,
             R.drawable.ic_voice, R.drawable.ic_widgets, R.drawable.ic_widget_volume,
             R.drawable.ic_apps, R.drawable.ic_service, R.drawable.ic_car_steering, R.drawable.ic_info,
-            R.drawable.ic_tile_temp
+            R.drawable.ic_tile_temp, R.drawable.ic_scenarios
     };
 
     private static final int[] TITLES = {
             R.string.overview_title, R.string.settings_title, R.string.status_bar_title,
             R.string.voice_title, R.string.widgets_title, R.string.sounds_title,
             R.string.apps_page_title, R.string.service_title, R.string.steering_title, R.string.info_title,
-            R.string.climate_title
+            R.string.climate_title, R.string.scenarios_title
     };
 
     @Override
@@ -184,8 +185,10 @@ public final class MainActivity extends AppCompatActivity {
             navContainer.addView(item);
             navViews.add(item);
             if ("climate".equals(TAGS[i])) climateNav = item;
+            if ("scenarios".equals(TAGS[i])) scenariosNav = item;
         }
         refreshClimateNav();
+        refreshScenariosNav();
     }
 
     /** Пункт «Климат-контроль» виден только при включённом режиме. */
@@ -194,6 +197,13 @@ public final class MainActivity extends AppCompatActivity {
         boolean enabled = Prefs.climateEnabled(this) && Prefs.climateUiVisible(this);
         climateNav.setVisibility(enabled ? View.VISIBLE : View.GONE);
         if (!enabled && current == 10) show(0);
+    }
+
+    public void refreshScenariosNav() {
+        if (scenariosNav == null) return;
+        boolean enabled = Prefs.scenariosVisible(this);
+        scenariosNav.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        if (!enabled && current == 11) show(0);
     }
 
     public void openClimate() {
@@ -205,12 +215,14 @@ public final class MainActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
         StockLauncherCards.restoreOnStartup(this);
+        syncServices();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         refreshClimateNav();
+        refreshScenariosNav();
     }
 
     private void applyWindowBackground(int index) {
@@ -243,9 +255,12 @@ public final class MainActivity extends AppCompatActivity {
             com.ex2tools.iv.screenshot.ScreenshotButtonService.sync(this);
             com.ex2tools.iv.tasks.TaskManagerButtonService.sync(this);
             com.ex2tools.iv.widgets.WidgetUpdateService.sync(this);
+            com.ex2tools.iv.widgets.OverlayWidgetService.sync(this);
             com.ex2tools.iv.body.WipersOnLockService.sync(this);
             com.ex2tools.iv.service.DriveRegenWatchService.sync(this);
             com.ex2tools.iv.service.ComfortRestoreService.sync(this);
+            com.ex2tools.iv.lock.AutoLockService.sync(this);
+            com.ex2tools.iv.scenarios.ScenarioService.sync(this);
         } catch (Throwable t) {
             LogStore.add(this, "service sync failed: " + t);
         }
@@ -352,6 +367,8 @@ public final class MainActivity extends AppCompatActivity {
                 return new InfoFragment();
             case 10:
                 return new ClimateFragment();
+            case 11:
+                return new com.ex2tools.iv.ui.ScenariosFragment();
             case 0:
             default:
                 return new OverviewFragment();

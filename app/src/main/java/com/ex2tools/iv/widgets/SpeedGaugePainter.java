@@ -211,15 +211,14 @@ final class SpeedGaugePainter {
     private static void drawTrip(Canvas canvas, float size, float tripKm,
                                  Palette p) {
         String text = Float.isNaN(tripKm) ? "—"
-                : (tripKm < 100f ? String.format(java.util.Locale.US, "%.1f", tripKm)
-                : String.valueOf(Math.round(tripKm)));
+                : String.format(java.util.Locale.US, "%.1f", tripKm);
         float y = size * 0.225f;
 
         Paint number = new Paint(Paint.ANTI_ALIAS_FLAG);
         number.setColor(p.text);
         number.setTextAlign(Paint.Align.CENTER);
         number.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        number.setTextSize(size * 0.132f);
+        number.setTextSize(size * 0.066f);
 
         drawNumber(canvas, text, y, number, p);
 
@@ -227,8 +226,8 @@ final class SpeedGaugePainter {
         unit.setColor(p.muted);
         unit.setTextAlign(Paint.Align.CENTER);
         unit.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        unit.setTextSize(size * 0.045f);
-        drawCentered(canvas, "км", 0f, size * 0.345f, unit);
+        unit.setTextSize(size * 0.030f);
+        drawCentered(canvas, "км", 0f, size * 0.300f, unit);
     }
 
     private static void drawDigital(Canvas canvas, float size, float speed,

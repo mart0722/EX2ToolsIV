@@ -6,6 +6,9 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 
 import com.ex2tools.iv.car.CarProps;
+import com.ex2tools.iv.scenarios.Scenario;
+import com.ex2tools.iv.scenarios.ScenarioService;
+import com.ex2tools.iv.scenarios.ScenarioStore;
 import com.ex2tools.iv.widgets.WidgetsCommon;
 
 import java.text.SimpleDateFormat;
@@ -83,6 +86,8 @@ public final class VoiceCommands {
                 "текущее время", "время сейчас", "подскажи время")) {
             return ok(new SimpleDateFormat("HH:mm", Locale.US).format(new Date()));
         }
+        Result scenario = scenario(c, t);
+        if (scenario != null) return scenario;
         if (VoiceText.has(t, "погода", "прогноз")
                 || (VoiceText.has(t, "температур")
                 && VoiceText.has(t, "на улице", "за окном", "снаружи"))) {
@@ -519,6 +524,38 @@ public final class VoiceCommands {
             return ok("Рекуперация слабее");
         }
         return null;
+    }
+
+    private static Result scenario(Context c, String t) {
+        if (!VoiceText.has(t, "сценари")) return null;
+        String name = t;
+        name = name.replaceFirst("^(запусти|запустить|выполни|выполнить|включи|включить|"
+                + "активируй|активировать|старт|запуск)\\s+", "");
+        name = name.replaceFirst("^сценари[йяе]?\\s*", "");
+        name = name.replaceFirst("\\s+сценари[йяе]?$", "");
+        name = name.trim();
+        if (name.isEmpty()) return ok("Назовите сценарий");
+        List<Scenario> list = ScenarioStore.load(c);
+        if (list.isEmpty()) return ok("Сценариев нет");
+        Scenario match = null;
+        for (Scenario s : list) {
+            if (VoiceText.normalize(s.name).equals(name)) {
+                match = s;
+                break;
+            }
+        }
+        if (match == null) {
+            for (Scenario s : list) {
+                String sn = VoiceText.normalize(s.name);
+                if (!sn.isEmpty() && (sn.contains(name) || name.contains(sn))) {
+                    match = s;
+                    break;
+                }
+            }
+        }
+        if (match == null) return ok("Сценарий не найден");
+        ScenarioService.runManual(c, match.id);
+        return ok("Запускаю " + match.name);
     }
 
     private static Result app(Context c, String t) {

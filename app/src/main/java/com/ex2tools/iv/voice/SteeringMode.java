@@ -4,7 +4,6 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.SystemClock;
 import android.provider.Settings;
-import android.widget.Toast;
 import com.ex2tools.iv.LogStore;
 import com.ex2tools.iv.Prefs;
 import com.ex2tools.iv.R;
@@ -18,7 +17,7 @@ final class SteeringMode {
     private final Handler handler;
     private volatile long expiry;
     private final ExecutorService commands = Executors.newSingleThreadExecutor();
-    private Toast feedback;
+    private final SteeringOverlay overlay;
     private volatile long generation;
     private long lastCommandAt;
     private long lastTap;
@@ -38,6 +37,7 @@ final class SteeringMode {
     };
     SteeringMode(Context c, Handler h, Runnable voice) {
         context = c; handler = h;
+        overlay = new SteeringOverlay(c);
         single = () -> { waiting = false; voice.run(); };
         // Clear any lease left by a previous process before accepting new taps.
         leave(false);
@@ -94,19 +94,15 @@ final class SteeringMode {
                     boolean ok = result != null && result.ok();
                     if (!ok) LogStore.add(context, "steering " + action + ": "
                             + (result == null ? "no result" : result.message));
-                    String feedback = ok ? action.feedback(context)
-                            : context.getString(R.string.steering_action_failed, context.getString(action.label));
                     handler.post(() -> {
                         if (expiry == 0 || generation != session) return;
                         if (!ok) leave(false);
-                        show(feedback);
                     });
                 } catch (Throwable error) {
                     handler.post(() -> {
                         if (expiry == 0 || generation != session) return;
                         LogStore.add(context, "steering " + action + ": " + error);
                         leave(false);
-                        show(context.getString(R.string.steering_action_failed, context.getString(action.label)));
                     });
                 }
             });
@@ -120,7 +116,7 @@ final class SteeringMode {
         handler.removeCallbacks(single);
         leave(false);
         commands.shutdownNow();
-        if (feedback != null) feedback.cancel();
+        overlay.hide();
     }
     private void leave(boolean notify) {
         generation++;
@@ -130,11 +126,9 @@ final class SteeringMode {
             Settings.Global.putLong(context.getContentResolver(), "ex2_climate_expiry", 0);
             Settings.Global.putLong(context.getContentResolver(), "ex2_climate_heartbeat", 0);
         } catch (Throwable t) { LogStore.add(context, "steering mode reset: " + t); }
-        if (notify) show(context.getString(R.string.steering_mode_inactive));
+        overlay.hide();
     }
     private void show(String text) {
-        if (feedback != null) feedback.cancel();
-        feedback = Toast.makeText(context, text, Toast.LENGTH_SHORT);
-        feedback.show();
+        overlay.show(text);
     }
 }

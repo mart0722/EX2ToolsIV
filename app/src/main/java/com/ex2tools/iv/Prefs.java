@@ -178,6 +178,15 @@ public final class Prefs {
         get(c).edit().putBoolean("ttl_65_ativo", value).apply();
     }
 
+    /** Replaces the stock temperature slider with digits on the system bar and in Climate. */
+    public static boolean hvacDigital(Context c) {
+        return get(c).getBoolean("hvac_digital_temp", false);
+    }
+
+    public static void setHvacDigital(Context c, boolean value) {
+        get(c).edit().putBoolean("hvac_digital_temp", value).apply();
+    }
+
     // --- автоблокировка экрана ---
 
     public static boolean autoLock(Context c) {
@@ -194,6 +203,30 @@ public final class Prefs {
 
     public static void setAutoLockTimeoutSec(Context c, int value) {
         get(c).edit().putInt("auto_lock_timeout_sec", Math.max(15, value)).apply();
+    }
+
+    public static boolean scenariosVisible(Context c) {
+        return get(c).getBoolean("scenarios_visible", false);
+    }
+
+    public static void setScenariosVisible(Context c, boolean value) {
+        get(c).edit().putBoolean("scenarios_visible", value).apply();
+    }
+
+    public static boolean lockStatusBar(Context c) {
+        return get(c).getBoolean("lock_status_bar", false);
+    }
+
+    public static void setLockStatusBar(Context c, boolean value) {
+        get(c).edit().putBoolean("lock_status_bar", value).apply();
+    }
+
+    public static List<String> autoLockExcludedApps(Context c) {
+        return readList(get(c).getString("auto_lock_excluded_apps", "[]"));
+    }
+
+    public static void setAutoLockExcludedApps(Context c, List<String> value) {
+        get(c).edit().putString("auto_lock_excluded_apps", writeList(value)).apply();
     }
 
     // --- обогрев руля: отложенный запрос (машина включает его только в D) ---
@@ -259,7 +292,15 @@ public final class Prefs {
     }
 
     public static boolean statusAny(Context c) {
-        return statusBrightness(c) || statusHasPeriodicIcons(c);
+        return statusBrightness(c) || statusHasPeriodicIcons(c) || statusOverlayToggle(c);
+    }
+
+    public static boolean statusOverlayToggle(Context c) {
+        return get(c).getBoolean("status_overlay_toggle_enabled", false);
+    }
+
+    public static void setStatusOverlayToggle(Context c, boolean value) {
+        get(c).edit().putBoolean("status_overlay_toggle_enabled", value).apply();
     }
 
     public static boolean statusHasPeriodicIcons(Context c) {
@@ -662,6 +703,14 @@ public final class Prefs {
         get(c).edit().putBoolean("overlay_" + key + "_pinned", value).apply();
     }
 
+    public static boolean overlayPinnedHidden(Context c) {
+        return get(c).getBoolean("overlay_pinned_hidden", false);
+    }
+
+    public static void setOverlayPinnedHidden(Context c, boolean value) {
+        get(c).edit().putBoolean("overlay_pinned_hidden", value).apply();
+    }
+
     public static boolean ventDirectionButtons(Context c) {
         return get(c).getBoolean("vent_direction_buttons", false);
     }
@@ -956,6 +1005,17 @@ public final class Prefs {
     public static void setOverlaySizePct(Context c, String key, int value) {
         get(c).edit().putInt("overlay_" + key + "_size_pct",
                 Math.max(50, Math.min(250, value))).apply();
+    }
+
+    /** -1 = наследовать общий размер. */
+    public static int overlaySizeOverridePct(Context c, String key) {
+        return get(c).getInt("overlay_" + key + "_size_override", -1);
+    }
+
+    public static void setOverlaySizeOverridePct(Context c, String key, int value) {
+        int normalized = value < 0 ? -1
+                : Math.max(WIDGET_SIZE_MIN_PCT, Math.min(WIDGET_SIZE_MAX_PCT, value));
+        get(c).edit().putInt("overlay_" + key + "_size_override", normalized).apply();
     }
 
     /** One size slider for all overlay widgets instead of per-widget sliders. */

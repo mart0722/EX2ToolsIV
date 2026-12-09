@@ -3,6 +3,7 @@ package com.ex2tools.iv.widgets;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.drawable.Drawable;
@@ -28,6 +29,8 @@ import com.ex2tools.iv.car.RangeModel;
 import com.ex2tools.iv.car.Telemetry;
 import com.ex2tools.iv.climate.Thermostat;
 import com.ex2tools.iv.lock.LockActivity;
+import com.ex2tools.iv.media.MediaSessionWatcher;
+import com.ex2tools.iv.voice.SystemControls;
 
 import java.text.DecimalFormatSymbols;
 import java.util.List;
@@ -160,6 +163,15 @@ final class OverlayWidgetViews {
                 text(root, R.id.tv_cpu_temp,
                         WidgetsRenderer.cpuValue(c, R.string.widget_cpu_temp_value, cpu.temperatureCelsius()));
                 break;
+            case WidgetsCommon.SIZE_VOLUME:
+                updateVolume(c, root);
+                break;
+            case WidgetsCommon.SIZE_MUTE:
+                updateMute(c, root);
+                break;
+            case WidgetsCommon.SIZE_PLAYER:
+                updatePlayer(c, root);
+                break;
             case WidgetsCommon.SIZE_APPS:
                 // Built once in create(); the selection only changes on restart.
                 break;
@@ -255,6 +267,16 @@ final class OverlayWidgetViews {
             case WidgetsCommon.SIZE_FAN:
                 click(c, root, R.id.btn_fan_minus, WidgetsCommon.FAN_MINUS);
                 click(c, root, R.id.btn_fan_plus, WidgetsCommon.FAN_PLUS);
+                break;
+            case WidgetsCommon.SIZE_VOLUME:
+                click(c, root, R.id.btn_volume_minus, WidgetsCommon.VOLUME_MINUS);
+                click(c, root, R.id.btn_volume_plus, WidgetsCommon.VOLUME_PLUS);
+                break;
+            case WidgetsCommon.SIZE_MUTE:
+                click(c, root, R.id.chip_mute, WidgetsCommon.VOLUME_MUTE_TOGGLE);
+                break;
+            case WidgetsCommon.SIZE_PLAYER:
+                clickPlayer(root);
                 break;
             case WidgetsCommon.SIZE_TEMP:
                 click(c, root, R.id.btn_temp_minus, WidgetsCommon.TEMP_MINUS);
@@ -533,6 +555,116 @@ final class OverlayWidgetViews {
             int progress = Math.max(0, Math.min(15, Math.round(temp) - 17));
             ((ProgressBar) bar).setProgress(progress);
         }
+    }
+
+    private static void updateVolume(Context c, View root) {
+        controls(c, root, WidgetsCommon.SIZE_VOLUME, R.drawable.bg_wg_round,
+                R.id.btn_volume_minus, R.id.btn_volume_plus);
+        int percent = SystemControls.volumePercent(c);
+        text(root, R.id.tv_volume_value,
+                c.getString(R.string.widget_volume_value, Math.max(0, Math.min(100, percent))));
+        text(root, R.id.widget_title, c.getString(R.string.widget_name_volume));
+    }
+
+    private static void updateMute(Context c, View root) {
+        boolean muted = SystemControls.isMuted(c);
+        Context theme = themeContext(c);
+        View chip = root.findViewById(R.id.chip_mute);
+        if (chip != null) {
+            chip.setBackgroundResource(WidgetAppearance.chipBackground(theme,
+                    Prefs.widgetBgOpacity(c) < 10, muted, WidgetAppearance.ACCENT_RED));
+        }
+        View image = root.findViewById(R.id.img_mute);
+        if (image instanceof ImageView) {
+            ((ImageView) image).setImageResource(muted
+                    ? R.drawable.ic_widget_volume_mute : R.drawable.ic_widget_volume);
+            ((ImageView) image).setColorFilter(theme.getColor(R.color.wg_text));
+        }
+        View label = root.findViewById(R.id.txt_mute);
+        if (label instanceof TextView) {
+            ((TextView) label).setText(c.getString(muted
+                    ? R.string.wg_mute_off : R.string.wg_mute_on));
+            ((TextView) label).setTextColor(WidgetAppearance.chipTextColor(theme, muted,
+                    WidgetAppearance.ACCENT_RED));
+        }
+    }
+
+    private static void updatePlayer(Context c, View root) {
+        MediaSessionWatcher.Snapshot media = MediaSessionWatcher.snapshot();
+        TextView title = root.findViewById(R.id.tv_player_title);
+        if (title != null) {
+            String text = media.title;
+            if (text.isEmpty() && media.hasSession) {
+                text = playerSourceLabel(c, media.packageName);
+            }
+            if (text.isEmpty()) text = c.getString(R.string.widget_player_none);
+            title.setText(text);
+        }
+        TextView artist = root.findViewById(R.id.tv_player_artist);
+        if (artist != null) {
+            String text = !media.artist.isEmpty() ? media.artist : media.album;
+            artist.setText(text);
+            artist.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+        int control = WidgetAppearance.controlBackground(c,
+                OverlayBackground.isTransparent(c, WidgetsCommon.SIZE_PLAYER),
+                R.drawable.bg_wg_round);
+        int tint = c.getColor(R.color.wg_text);
+        ImageView art = root.findViewById(R.id.img_player_art);
+        if (art != null) {
+            Bitmap bitmap = media.artwork;
+            art.setBackgroundResource(control);
+            if (bitmap != null) {
+                art.setPadding(0, 0, 0, 0);
+                art.clearColorFilter();
+                art.setImageBitmap(bitmap);
+            } else {
+                int inset = dp(c, 12);
+                art.setPadding(inset, inset, inset, inset);
+                art.setColorFilter(tint);
+                art.setImageResource(R.drawable.ic_widget_player);
+            }
+        }
+        ImageView prev = root.findViewById(R.id.btn_player_prev);
+        if (prev != null) {
+            prev.setBackgroundResource(control);
+            prev.setColorFilter(tint);
+        }
+        ImageView play = root.findViewById(R.id.btn_player_play);
+        if (play != null) {
+            play.setBackgroundResource(control);
+            play.setColorFilter(tint);
+            play.setImageResource(media.playing
+                    ? R.drawable.wg_ic_media_pause : R.drawable.wg_ic_media_play);
+            play.setContentDescription(c.getString(media.playing
+                    ? R.string.widget_player_pause : R.string.widget_player_play));
+        }
+        ImageView next = root.findViewById(R.id.btn_player_next);
+        if (next != null) {
+            next.setBackgroundResource(control);
+            next.setColorFilter(tint);
+        }
+    }
+
+    private static String playerSourceLabel(Context c, String packageName) {
+        if (packageName == null || packageName.isEmpty()) return "";
+        try {
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            android.content.pm.ApplicationInfo info = pm.getApplicationInfo(packageName, 0);
+            CharSequence label = pm.getApplicationLabel(info);
+            return label == null ? "" : label.toString();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private static void clickPlayer(View root) {
+        View prev = root.findViewById(R.id.btn_player_prev);
+        if (prev != null) prev.setOnClickListener(v -> MediaSessionWatcher.previous());
+        View play = root.findViewById(R.id.btn_player_play);
+        if (play != null) play.setOnClickListener(v -> MediaSessionWatcher.togglePlayPause());
+        View next = root.findViewById(R.id.btn_player_next);
+        if (next != null) next.setOnClickListener(v -> MediaSessionWatcher.next());
     }
 
     private static void updateVerticalVent(Context c, View root) {

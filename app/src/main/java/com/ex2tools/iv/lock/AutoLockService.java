@@ -1,7 +1,9 @@
 package com.ex2tools.iv.lock;
 
+import android.app.ActivityManager;
 import android.app.NotificationManager;
 import android.app.Service;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Handler;
@@ -21,6 +23,7 @@ import com.ex2tools.iv.Prefs;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -42,7 +45,10 @@ public final class AutoLockService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private volatile boolean running;
     private long lastLockAt;
+    private long lastExcludedAt;
+    private String lastExcludedPackage;
     private boolean parseWarned;
+    private boolean foregroundWarned;
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -137,7 +143,7 @@ public final class AutoLockService extends Service {
                 stopSelf();
                 return;
             }
-            if (LockActivity.isShowing()) return;
+            if (LockActivity.isInForeground()) return;
             if (inCall()) return;
 
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
@@ -146,11 +152,22 @@ public final class AutoLockService extends Service {
             long now = SystemClock.uptimeMillis();
             if (lastLockAt > 0L && now - lastLockAt < MIN_LOCK_GAP_MS) return;
 
+            String excluded = excludedForegroundPackage();
+            if (excluded != null) {
+                lastExcludedAt = now;
+                if (!excluded.equals(lastExcludedPackage)) {
+                    lastExcludedPackage = excluded;
+                    LogStore.add(this, "auto lock: skip " + excluded);
+                }
+                return;
+            }
+            lastExcludedPackage = null;
+
             long last = lastUserActivity();
             if (last <= 0L) return;
 
             int timeout = Math.max(15, Prefs.autoLockTimeoutSec(this));
-            long idle = now - last;
+            long idle = now - Math.max(last, lastExcludedAt);
             if (idle >= timeout * 1000L) {
                 lastLockAt = now;
                 LogStore.add(this, String.format(Locale.US,
@@ -165,6 +182,36 @@ public final class AutoLockService extends Service {
         }
     }
 
+    private String excludedForegroundPackage() {
+        List<String> excluded = Prefs.autoLockExcludedApps(this);
+        if (excluded.isEmpty()) return null;
+        String pkg = foregroundPackage();
+        return pkg != null && excluded.contains(pkg) ? pkg : null;
+    }
+
+    private String foregroundPackage() {
+        ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        if (am == null) return null;
+        try {
+            List<ActivityManager.RunningTaskInfo> tasks = am.getRunningTasks(1);
+            return packageOf(tasks);
+        } catch (Throwable t) {
+            if (!foregroundWarned) {
+                foregroundWarned = true;
+                LogStore.add(this, "auto lock: getRunningTasks failed: " + t);
+            }
+        }
+        return null;
+    }
+
+    private static String packageOf(List<ActivityManager.RunningTaskInfo> tasks) {
+        if (tasks == null || tasks.isEmpty()) return null;
+        ActivityManager.RunningTaskInfo task = tasks.get(0);
+        if (task == null) return null;
+        ComponentName top = task.topActivity;
+        return top == null ? null : top.getPackageName();
+    }
+
     /** mLastUserActivityTime из dumpsys power; -1, если не удалось прочитать. */
     private long lastUserActivity() {
         Process p = null;
@@ -173,11 +220,13 @@ public final class AutoLockService extends Service {
             BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream()));
             String line;
             long value = -1L;
-            String key = "mLastUserActivityTime=";
             while ((line = reader.readLine()) != null) {
-                int idx = line.indexOf(key);
+                int idx = line.indexOf("mLastUserActivityTime=");
+                if (idx < 0) idx = line.indexOf("mLastUserActivityTimeNoChangeLights=");
                 if (idx < 0) continue;
-                String rest = line.substring(idx + key.length()).trim();
+                int eq = line.indexOf('=', idx);
+                if (eq < 0) continue;
+                String rest = line.substring(eq + 1).trim();
                 int sp = rest.indexOf(' ');
                 if (sp > 0) rest = rest.substring(0, sp);
                 try {

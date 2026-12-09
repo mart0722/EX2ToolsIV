@@ -30,6 +30,7 @@ import com.ex2tools.iv.Prefs;
 import com.ex2tools.iv.R;
 import com.ex2tools.iv.car.RangeModel;
 import com.ex2tools.iv.lock.LockActivity;
+import com.ex2tools.iv.media.MediaSessionWatcher;
 import com.ex2tools.iv.state.VehicleState;
 
 import java.util.ArrayList;
@@ -63,6 +64,7 @@ public final class OverlayWidgetService extends Service {
     private volatile boolean stateDirty = true;
     private long lastRangeSample;
     private long lastClockMinute = -1L;
+    private boolean mediaWatcherRequested;
 
     private final VehicleState.Listener stateListener = this::onVehicleStateChanged;
 
@@ -112,6 +114,8 @@ public final class OverlayWidgetService extends Service {
             long clockMinute = now / 60_000L;
             boolean clockTick = clockMinute != lastClockMinute;
             lastClockMinute = clockMinute;
+            syncMediaWatcher(Prefs.overlayEnabled(OverlayWidgetService.this,
+                    WidgetsCommon.SIZE_PLAYER));
             int themeSignature = themeSignature();
             if (lastThemeSignature != Integer.MIN_VALUE
                     && lastThemeSignature != themeSignature) {
@@ -128,6 +132,7 @@ public final class OverlayWidgetService extends Service {
             boolean anyEnabled = false;
             boolean render = stateDirty;
             stateDirty = false;
+            boolean pinnedHidden = Prefs.overlayPinnedHidden(OverlayWidgetService.this);
             for (OverlaySpec spec : specs) {
                 boolean enabled = Prefs.overlayEnabled(OverlayWidgetService.this, spec.key);
                 boolean active = enabled
@@ -137,6 +142,7 @@ public final class OverlayWidgetService extends Service {
                 boolean apps = WidgetsCommon.SIZE_APPS.equals(spec.key);
                 boolean pinned = Prefs.overlayPinned(OverlayWidgetService.this, spec.key);
                 boolean visible = (pinned || state.launcher)
+                        && !(pinnedHidden && pinned)
                         && (!state.appList || pinned && (apps || WidgetsCommon.SIZE_REAL_RANGE.equals(spec.key)))
                         && (!apps || AppsOverlay.hasVisible(OverlayWidgetService.this));
                 if (lockScreen && WidgetsCommon.SIZE_SPEED.equals(spec.key)) {
@@ -324,6 +330,7 @@ public final class OverlayWidgetService extends Service {
         running = false;
         LogStore.add(this, "overlay service destroyed");
         VehicleState.get().removeListener(stateListener);
+        syncMediaWatcher(false);
         handler.removeCallbacksAndMessages(null);
         for (OverlaySpec spec : specs) {
             remove(spec);
@@ -352,8 +359,10 @@ public final class OverlayWidgetService extends Service {
                     || Prefs.overlayCells(this, spec.key) != Prefs.OverlayCells.DEFAULT;
             Size base = glass || vertical ? tileSize(spec) : apps ? AppsOverlay.sizeDp(this) : legacySize(spec);
             float scale;
+            int override = Prefs.overlaySizeOverridePct(this, spec.key);
             if (Prefs.widgetsGlobalSize(this)) {
-                scale = Prefs.overlayGlobalSizePct(this) / 100f;
+                int pct = override > 0 ? override : Prefs.overlayGlobalSizePct(this);
+                scale = pct / 100f;
             } else if (speed) {
                 scale = Prefs.widgetSizePct(this, spec.key) / 100f;
             } else {
@@ -378,6 +387,9 @@ public final class OverlayWidgetService extends Service {
                 }
                 width = Math.min(maxWidth, Math.max(1, Math.round(base.getWidth() * density() * scale)));
                 height = Math.min(maxHeight, Math.max(1, Math.round(base.getHeight() * density() * scale)));
+            }
+            if (WidgetsCommon.SIZE_PLAYER.equals(spec.key)) {
+                height = Math.max(1, Math.round(height * 0.85f));
             }
 
             int gridInset = placement == Prefs.OverlayPlacement.GRID
@@ -597,6 +609,7 @@ public final class OverlayWidgetService extends Service {
             case WidgetsCommon.SIZE_RECIRC -> content.findViewById(R.id.chip_recirc);
             case WidgetsCommon.SIZE_WHEEL_HEAT -> content.findViewById(R.id.chip_wheel_heat);
             case WidgetsCommon.SIZE_WINDSHIELD_HEAT -> content.findViewById(R.id.chip_windshield_heat);
+            case WidgetsCommon.SIZE_MUTE -> content.findViewById(R.id.chip_mute);
             default -> null;
         };
         View drag = content.findViewById(R.id.widget_bg_layer);
@@ -676,6 +689,12 @@ public final class OverlayWidgetService extends Service {
             }
         };
         drag.setOnTouchListener(listener);
+        if (content != drag && (WidgetsCommon.SIZE_CPU.equals(spec.key)
+                || WidgetsCommon.SIZE_VOLUME.equals(spec.key)
+                || WidgetsCommon.SIZE_MUTE.equals(spec.key)
+                || WidgetsCommon.SIZE_PLAYER.equals(spec.key))) {
+            content.setOnTouchListener(listener);
+        }
         if (button != null && button != drag) button.setOnTouchListener(listener);
         // The app-icon widget has a lot of empty space between rounded tiles;
         // let that area drag the window too, while icons keep working as clicks.
@@ -737,6 +756,25 @@ public final class OverlayWidgetService extends Service {
         service.stateDirty = true;
         service.handler.removeCallbacks(service.poll);
         service.handler.post(service.poll);
+    }
+
+    private void syncMediaWatcher(boolean enabled) {
+        if (enabled == mediaWatcherRequested) return;
+        mediaWatcherRequested = enabled;
+        if (enabled) {
+            MediaSessionWatcher.start(this, this::onMediaChanged);
+        } else {
+            MediaSessionWatcher.stop();
+        }
+    }
+
+    private void onMediaChanged() {
+        if (destroyed) return;
+        for (OverlaySpec spec : specs) {
+            if (WidgetsCommon.SIZE_PLAYER.equals(spec.key) && spec.view != null) {
+                update(spec);
+            }
+        }
     }
 
     private void openLockScreen() {
@@ -851,6 +889,9 @@ public final class OverlayWidgetService extends Service {
                     WidgetsCommon.SIZE_BATTERY_RANGE,
                     WidgetsCommon.SIZE_REAL_RANGE,
                     WidgetsCommon.SIZE_CPU,
+                    WidgetsCommon.SIZE_VOLUME,
+                    WidgetsCommon.SIZE_MUTE,
+                    WidgetsCommon.SIZE_PLAYER,
                     WidgetsCommon.SIZE_WIPERS,
                     WidgetsCommon.SIZE_POWER_OFF,
                     WidgetsCommon.SIZE_LOCK,

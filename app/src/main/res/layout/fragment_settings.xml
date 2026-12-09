@@ -255,6 +255,16 @@
                 app:rowDescription="@string/usb_icon_hide_note" />
 
             <com.ex2tools.iv.ui.FlymeSwitchRow
+                android:id="@+id/switchScenarios"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:text="@string/scenarios_settings_visible"
+                android:textColor="@color/flyme_label_level1"
+                android:textSize="22sp"
+                app:rowDescription="@string/scenarios_settings_visible_note" />
+
+            <com.ex2tools.iv.ui.FlymeSwitchRow
                 android:id="@+id/switchSpeedAutoLock"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -330,6 +340,27 @@
             </com.ex2tools.iv.ui.FlymeSegmentedGroup>
 
             <com.ex2tools.iv.ui.FlymeSwitchRow
+                android:id="@+id/switchLockStatusBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/settings_lock_status_bar"
+                android:textColor="@color/flyme_label_level1"
+                android:textSize="22sp"
+                android:visibility="gone"
+                app:rowDescription="@string/settings_lock_status_bar_note" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/settingsAutoLockApps"
+                style="@style/Widget.EX2.SecondaryButton"
+                android:layout_width="match_parent"
+                android:layout_height="72dp"
+                android:layout_marginTop="12dp"
+                android:text="@string/settings_auto_lock_apps"
+                android:textSize="22sp"
+                android:visibility="gone" />
+
+            <com.ex2tools.iv.ui.FlymeSwitchRow
                 android:id="@+id/switchWipersOnLock"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -349,6 +380,16 @@
                 android:textSize="22sp"
                 android:visibility="gone"
                 app:rowDescription="@string/climate_note" />
+
+            <com.ex2tools.iv.ui.FlymeSwitchRow
+                android:id="@+id/switchHvacDigital"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:text="@string/hvac_digital_title"
+                android:textColor="@color/flyme_label_level1"
+                android:textSize="22sp"
+                app:rowDescription="@string/hvac_digital_note" />
 
             <com.ex2tools.iv.ui.FlymeSwitchRow
                 android:id="@+id/switchComfort"

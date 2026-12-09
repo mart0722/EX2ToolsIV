@@ -21,6 +21,7 @@ import com.ex2tools.iv.R;
 import com.ex2tools.iv.car.RangeModel;
 import com.ex2tools.iv.car.Telemetry;
 import com.ex2tools.iv.state.VehicleState;
+import com.ex2tools.iv.voice.SystemControls;
 
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
@@ -59,7 +60,9 @@ public final class WidgetUpdateService extends Service {
             CpuWidgetProvider.class,
             WipersWidgetProvider.class,
             PowerOffWidgetProvider.class,
-            LockWidgetProvider.class
+            LockWidgetProvider.class,
+            VolumeWidgetProvider.class,
+            MuteWidgetProvider.class
     };
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -128,6 +131,28 @@ public final class WidgetUpdateService extends Service {
     public static void sync(Context c) {
         if (hasAnyWidget(c) || WidgetsCommon.wheelHeatPending(c)) start(c);
         else stop(c);
+    }
+
+    /** Hide all EX2ToolsIV widgets while service mode is active. */
+    public static void hideAll(Context c) {
+        try {
+            AppWidgetManager awm = AppWidgetManager.getInstance(c);
+            if (awm == null) return;
+            RemoteViews blank = new RemoteViews(c.getPackageName(), R.layout.widget_hidden);
+            for (Class<?> provider : PROVIDERS) {
+                for (int id : awm.getAppWidgetIds(new ComponentName(c, provider))) {
+                    awm.updateAppWidget(id, blank);
+                }
+            }
+            for (Class<?> provider : new Class<?>[]{SpeedWidgetProvider.class,
+                    SpeedWidgetProvider.ThreeByThree.class, SpeedWidgetProvider.FourByFour.class}) {
+                for (int id : awm.getAppWidgetIds(new ComponentName(c, provider))) {
+                    awm.updateAppWidget(id, blank);
+                }
+            }
+        } catch (Throwable t) {
+            LogStore.add(c, "widget hide failed: " + t);
+        }
     }
 
     public static void refreshOpacity(Context c) {
@@ -244,6 +269,8 @@ public final class WidgetUpdateService extends Service {
         int[] batteryRangeIds = ids(awm, BatteryRangeWidgetProvider.class);
         int[] realRangeIds = ids(awm, RealRangeWidgetProvider.class);
         int[] lockIds = ids(awm, LockWidgetProvider.class);
+        int[] volumeIds = ids(awm, VolumeWidgetProvider.class);
+        int[] muteIds = ids(awm, MuteWidgetProvider.class);
 
         boolean needDrive = driveRegenIds.length > 0 || driveVerticalIds.length > 0;
         boolean needRegen = driveRegenIds.length > 0 || regenVerticalIds.length > 0;
@@ -320,6 +347,14 @@ public final class WidgetUpdateService extends Service {
         if (cpuIds.length > 0) {
             CpuTelemetry.Reading cpu = CpuTelemetry.sample(this);
             any |= update(awm, cpuIds, c -> WidgetsRenderer.cpu(c, cpu));
+        }
+        if (volumeIds.length > 0) {
+            any |= update(awm, volumeIds,
+                    c -> WidgetsRenderer.volume(c, SystemControls.volumePercent(c)));
+        }
+        if (muteIds.length > 0) {
+            any |= update(awm, muteIds,
+                    c -> WidgetsRenderer.mute(c, SystemControls.isMuted(c)));
         }
         any |= update(awm, ids(awm, WipersWidgetProvider.class), WidgetsRenderer::wipers);
         any |= update(awm, ids(awm, PowerOffWidgetProvider.class), WidgetsRenderer::powerOff);
@@ -569,6 +604,15 @@ public final class WidgetUpdateService extends Service {
                 break;
             case WidgetsCommon.SEAT_PASSENGER_TOGGLE_MAX:
                 WidgetsCommon.toggleSeatMax(this, 4);
+                break;
+            case WidgetsCommon.VOLUME_MINUS:
+                SystemControls.stepVolume(this, -10);
+                break;
+            case WidgetsCommon.VOLUME_PLUS:
+                SystemControls.stepVolume(this, 10);
+                break;
+            case WidgetsCommon.VOLUME_MUTE_TOGGLE:
+                SystemControls.mute(this, !SystemControls.isMuted(this));
                 break;
             default:
                 break;

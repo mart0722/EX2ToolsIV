@@ -23,6 +23,21 @@
         android:maxLines="1"
         android:textColor="@color/flyme_label_level2" />
 
+    <EditText
+        android:id="@+id/pickerFileName"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_panel"
+        android:hint="@string/scenarios_export_name"
+        android:inputType="text"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
+        android:singleLine="true"
+        android:textColor="@color/flyme_label_level1"
+        android:textColorHint="@color/flyme_label_level3"
+        android:visibility="gone" />
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"

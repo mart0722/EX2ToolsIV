@@ -49,8 +49,12 @@ public final class BootReceiver extends BroadcastReceiver {
             com.ex2tools.iv.body.WipersOnLockService.sync(context);
             com.ex2tools.iv.widgets.WidgetUpdateService.sync(context);
             com.ex2tools.iv.widgets.OverlayWidgetService.sync(context);
+            com.ex2tools.iv.scenarios.ScenarioService.startBoot(context);
             if (Prefs.rvcBlackBackground(context)) {
                 com.ex2tools.iv.car.RvcBlackBackground.scheduleBootRetries(context);
+            }
+            if (Prefs.hvacDigital(context)) {
+                com.ex2tools.iv.car.HvacDigitalPatch.scheduleBootRetries(context);
             }
             com.ex2tools.iv.media.MediaBridgeService.sync(context);
         } else {

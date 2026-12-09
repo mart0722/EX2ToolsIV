@@ -19,12 +19,14 @@
             android:orientation="vertical">
 
             <TextView
+                android:id="@+id/appsPickerTitle"
                 style="@style/Text.EX2.Title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/widgets_apps_title" />
 
             <TextView
+                android:id="@+id/appsPickerSubtitle"
                 style="@style/Text.EX2.Caption"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

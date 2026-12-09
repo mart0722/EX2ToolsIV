@@ -68,6 +68,7 @@ public final class StatusIconService extends Service {
     private static final int NOTIF_BRIGHTNESS = 15022;
     private static final int LEGACY_NOTIF_THEME = 15023;
     private static final int NOTIF_USB_HIDE = 15029;
+    private static final int NOTIF_OVERLAY_TOGGLE = 15030;
 
     private static final int ICON_TEMP = 15;
     private static final int ICON_BATTERY = 97;
@@ -76,6 +77,7 @@ public final class StatusIconService extends Service {
     private static final int ICON_WIFI = 98;
     private static final int ICON_BRIGHTNESS = 99;
     private static final int ICON_USB = 4;
+    private static final int ICON_OVERLAY_TOGGLE = 93;
 
     private static final int RANK_TEMP = 22;
     private static final int RANK_TRIP = 23;
@@ -84,6 +86,7 @@ public final class StatusIconService extends Service {
     private static final int RANK_BATTERY = 32;
     private static final int RANK_TOTAL = 33;
     private static final int RANK_USB = 34;
+    private static final int RANK_OVERLAY_TOGGLE = 35;
 
     private static final String CHANNEL_TEMP = "central_ex_status_temp";
     private static final String CHANNEL_WIFI = "central_ex_status_wifi";
@@ -268,8 +271,8 @@ public final class StatusIconService extends Service {
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null) return;
             for (int id : new int[]{NOTIF_TEMP, NOTIF_BATTERY, NOTIF_TOTAL, NOTIF_TRIP,
-                    NOTIF_WIFI, NOTIF_BRIGHTNESS, NOTIF_USB_HIDE, LEGACY_NOTIF_THEME,
-                    18020, 18024, 18026, 18028, 18021}) {
+                    NOTIF_WIFI, NOTIF_BRIGHTNESS, NOTIF_USB_HIDE, NOTIF_OVERLAY_TOGGLE,
+                    LEGACY_NOTIF_THEME, 18020, 18024, 18026, 18028, 18021}) {
                 nm.cancel(id);
             }
             for (int base = 16000; base <= 16990; base += 10) {
@@ -483,6 +486,11 @@ public final class StatusIconService extends Service {
             } else {
                 cancel(NOTIF_BRIGHTNESS);
             }
+            if (Prefs.statusOverlayToggle(this)) {
+                postOverlayToggle();
+            } else {
+                cancel(NOTIF_OVERLAY_TOGGLE);
+            }
             if (Prefs.hideUsbIcon(this)) {
                 boolean wasHidden = postHidden;
                 postHidden = true;
@@ -593,6 +601,44 @@ public final class StatusIconService extends Service {
         postStatusIcon(NOTIF_WIFI, ICON_WIFI, RANK_WIFI,
                 "StatusIcon_WifiApply", CHANNEL_WIFI,
                 getString(R.string.status_wifi_title), text, icon, pending);
+    }
+
+    private void postOverlayToggle() {
+        boolean hidden = Prefs.overlayPinnedHidden(this);
+        Icon icon = Icon.createWithBitmap(overlayToggleBitmap(hidden));
+        PendingIntent pending = PendingIntent.getBroadcast(this, ICON_OVERLAY_TOGGLE,
+                new Intent(this, OverlayToggleReceiver.class),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        postStatusIcon(NOTIF_OVERLAY_TOGGLE, ICON_OVERLAY_TOGGLE, RANK_OVERLAY_TOGGLE,
+                "StatusIcon_OverlayToggle", CHANNEL_TEMP,
+                getString(R.string.status_overlay_toggle_title),
+                getString(hidden ? R.string.status_overlay_toggle_show
+                        : R.string.status_overlay_toggle_hide),
+                icon, pending);
+    }
+
+    private Bitmap overlayToggleBitmap(boolean hidden) {
+        int size = dp(56);
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(Color.WHITE);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(2f, size * 0.06f));
+        float cx = size / 2f;
+        float cy = size / 2f;
+        float rx = size * 0.34f;
+        float ry = size * 0.22f;
+        canvas.drawOval(new RectF(cx - rx, cy - ry, cx + rx, cy + ry), paint);
+        paint.setStyle(Paint.Style.FILL);
+        canvas.drawCircle(cx, cy, size * 0.09f, paint);
+        if (hidden) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(2f, size * 0.07f));
+            canvas.drawLine(cx - rx * 1.15f, cy + ry * 1.25f,
+                    cx + rx * 1.15f, cy - ry * 1.25f, paint);
+        }
+        return bitmap;
     }
 
     private void reconcileBrightnessReturn() {
@@ -844,6 +890,7 @@ public final class StatusIconService extends Service {
         cancel(NOTIF_WIFI);
         cancel(NOTIF_BRIGHTNESS);
         cancel(NOTIF_USB_HIDE);
+        cancel(NOTIF_OVERLAY_TOGGLE);
     }
 
     private void clearOldNotifications() {

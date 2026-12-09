@@ -46,6 +46,16 @@ public final class SystemControls {
         }
     }
 
+    public static boolean isMuted(Context c) {
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        if (am == null) return false;
+        try {
+            return am.isStreamMute(AudioManager.STREAM_MUSIC);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     public static int brightnessPercent(Context c) {
         return Math.round(brightnessValue(c) * 100f / 255f);
     }

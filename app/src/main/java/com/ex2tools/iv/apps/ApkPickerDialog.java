@@ -14,12 +14,14 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.BaseAdapter;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import com.ex2tools.iv.R;
+import com.ex2tools.iv.ui.FlymeDialog;
 import com.ex2tools.iv.ui.FlymePress;
 
 import java.io.File;
@@ -61,22 +63,33 @@ public final class ApkPickerDialog {
     private final Set<String> extensions;
     private final int fileIconRes;
     private final int fileMetaRes;
+    private final int emptyRes;
+    private final boolean saveMode;
+    private final EditText nameView;
+    private final String defaultName;
     private final Handler main = new Handler(Looper.getMainLooper());
     private File current;
     private boolean searchMode;
     private volatile boolean searching;
 
     private ApkPickerDialog(Context context, Listener listener, Set<String> extensions,
-                            int titleRes, int emptyRes, int fileIconRes, int fileMetaRes) {
+                            int titleRes, int emptyRes, int fileIconRes, int fileMetaRes,
+                            boolean saveMode, String defaultName) {
         this.context = context;
         this.listener = listener;
         this.extensions = extensions;
         this.fileIconRes = fileIconRes;
         this.fileMetaRes = fileMetaRes;
+        this.emptyRes = emptyRes;
+        this.saveMode = saveMode;
+        this.defaultName = defaultName;
         this.storageRoot = new File("/storage");
         this.internalDir = Environment.getExternalStorageDirectory();
         this.usbDir = findUsbDir(context);
-        this.current = readableDir(storageRoot) ? storageRoot : internalDir;
+        this.current = saveMode
+                ? (internalDir != null && internalDir.isDirectory()
+                ? internalDir : storageRoot)
+                : (readableDir(storageRoot) ? storageRoot : internalDir);
 
         dialog = new Dialog(context, R.style.Theme_EX2ToolsIV_Dialog);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -103,8 +116,18 @@ public final class ApkPickerDialog {
         usbView = dialog.findViewById(R.id.pickerUsb);
         upView = dialog.findViewById(R.id.pickerUp);
         searchView = dialog.findViewById(R.id.pickerSearch);
+        nameView = dialog.findViewById(R.id.pickerFileName);
         TextView cancelView = dialog.findViewById(R.id.pickerCancel);
         ListView listView = dialog.findViewById(R.id.pickerList);
+
+        if (saveMode) {
+            nameView.setVisibility(View.VISIBLE);
+            nameView.setText(defaultName == null
+                    ? context.getString(R.string.scenarios_file_name) : defaultName);
+            searchView.setText(R.string.apps_picker_save);
+        } else {
+            nameView.setVisibility(View.GONE);
+        }
 
         adapter = new FileAdapter();
         listView.setAdapter(adapter);
@@ -133,7 +156,13 @@ public final class ApkPickerDialog {
             File parent = current == null ? null : current.getParentFile();
             if (parent != null) open(parent);
         });
-        searchView.setOnClickListener(v -> search());
+        searchView.setOnClickListener(v -> {
+            if (saveMode) {
+                save();
+            } else {
+                search();
+            }
+        });
         cancelView.setOnClickListener(v -> dialog.dismiss());
 
         if (usbDir == null) {
@@ -159,7 +188,7 @@ public final class ApkPickerDialog {
                 R.string.apps_picker_title,
                 R.string.apps_picker_empty,
                 R.drawable.ic_apps,
-                R.string.apps_picker_apk_meta).show();
+                R.string.apps_picker_apk_meta, false, null).show();
     }
 
     public static void showWav(Context context, Listener listener) {
@@ -169,7 +198,28 @@ public final class ApkPickerDialog {
                 R.string.sounds_picker_title,
                 R.string.sounds_picker_empty,
                 R.drawable.ic_widget_volume,
-                R.string.sounds_picker_wav_meta).show();
+                R.string.sounds_picker_wav_meta, false, null).show();
+    }
+
+    /** Import a scenario JSON file from internal storage or USB. */
+    public static void showJsonOpen(Context context, Listener listener) {
+        Set<String> extensions = new HashSet<>();
+        extensions.add(".json");
+        new ApkPickerDialog(context, listener, extensions,
+                R.string.scenarios_import_title,
+                R.string.scenarios_import_empty,
+                R.drawable.ic_scenarios,
+                R.string.scenarios_import_meta, false, null).show();
+    }
+
+    /** Save a scenario JSON file into a chosen writable folder. */
+    public static void showJsonSave(Context context, Listener listener) {
+        new ApkPickerDialog(context, listener, Collections.emptySet(),
+                R.string.scenarios_export_title,
+                R.string.scenarios_export_empty,
+                R.drawable.ic_scenarios,
+                0, true,
+                context.getString(R.string.scenarios_file_name)).show();
     }
 
     private void show() {
@@ -194,7 +244,7 @@ public final class ApkPickerDialog {
         current = dir;
         searchMode = false;
         pathView.setText(dir.getAbsolutePath());
-        emptyView.setText(R.string.apps_picker_empty);
+        emptyView.setText(emptyRes);
 
         List<File> items = new ArrayList<>();
         if (files != null) {
@@ -202,7 +252,7 @@ public final class ApkPickerDialog {
                 if (file == null) continue;
                 if (file.isDirectory()) {
                     if (!"self".equals(file.getName())) items.add(file);
-                } else if (file.isFile() && isAccepted(file)) {
+                } else if (!saveMode && file.isFile() && isAccepted(file)) {
                     items.add(file);
                 }
             }
@@ -215,6 +265,38 @@ public final class ApkPickerDialog {
 
         boolean canUp = current.getParentFile() != null && !current.equals(storageRoot);
         FlymePress.setEnabled(upView, canUp);
+    }
+
+    private void save() {
+        if (current == null || !current.isDirectory()) return;
+        String name = nameView.getText().toString().trim();
+        if (name.isEmpty()) {
+            name = defaultName == null
+                    ? context.getString(R.string.scenarios_file_name) : defaultName;
+        }
+        name = name.replace('/', '_').replace('\\', '_');
+        if (!name.toLowerCase(Locale.ROOT).endsWith(".json")) name += ".json";
+        if (!current.canWrite()) {
+            Toast.makeText(context, R.string.apps_picker_no_access, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        File target = new File(current, name);
+        if (target.exists()) {
+            FlymeDialog.showConfirm(context,
+                    context.getString(R.string.scenarios_export_overwrite_title),
+                    context.getString(R.string.scenarios_export_overwrite_message,
+                            target.getName()),
+                    context.getString(R.string.scenarios_export_overwrite),
+                    context.getString(R.string.cancel),
+                    () -> finishSave(target));
+            return;
+        }
+        finishSave(target);
+    }
+
+    private void finishSave(File target) {
+        dialog.dismiss();
+        if (listener != null) listener.onPick(target);
     }
 
     private void pick(File file) {
@@ -255,7 +337,7 @@ public final class ApkPickerDialog {
                 if (!dialog.isShowing()) return;
                 current = internalDir;
                 pathView.setText(context.getString(R.string.apps_picker_search_result, found.size()));
-                emptyView.setText(R.string.apps_picker_empty);
+                emptyView.setText(emptyRes);
                 adapter.setItems(found);
                 FlymePress.setEnabled(upView, true);
             });
@@ -368,6 +450,7 @@ public final class ApkPickerDialog {
             name.setText(file.getName());
             meta.setText(dir
                     ? context.getString(R.string.apps_picker_folder)
+                    : fileMetaRes == 0 ? ""
                     : context.getString(fileMetaRes,
                     AppsRepository.formatSize(file.length())));
             arrow.setVisibility(dir ? View.VISIBLE : View.INVISIBLE);

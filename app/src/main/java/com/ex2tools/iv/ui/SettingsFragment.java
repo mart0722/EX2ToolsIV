@@ -33,6 +33,7 @@ import com.ex2tools.iv.ReadOnly;
 import com.ex2tools.iv.body.BodyController;
 import com.ex2tools.iv.car.CarConnection;
 import com.ex2tools.iv.car.CarProps;
+import com.ex2tools.iv.car.HvacDigitalPatch;
 import com.ex2tools.iv.car.RvcBlackBackground;
 import com.ex2tools.iv.car.Ttl65;
 import com.ex2tools.iv.drive.DriveController;
@@ -43,6 +44,7 @@ import com.ex2tools.iv.servicemode.ServiceModeManager;
 import com.ex2tools.iv.status.StatusIconService;
 import com.ex2tools.iv.tasks.TaskManagerButtonService;
 import com.ex2tools.iv.ui.FlymeSwitchRow;
+import com.google.android.material.button.MaterialButton;
 
 public final class SettingsFragment extends Fragment {
 
@@ -55,19 +57,25 @@ public final class SettingsFragment extends Fragment {
     private FlymeSwitchRow switchSpeedAutoLock;
     private FlymeSwitchRow switchRvcBlack;
     private FlymeSwitchRow switchTtl65;
+    private FlymeSwitchRow switchHvacDigital;
     private FlymeSwitchRow switchAutoLock;
+    private FlymeSwitchRow switchLockStatusBar;
+    private MaterialButton settingsAutoLockApps;
     private FlymeSwitchRow switchClimate;
     private FlymeSwitchRow switchComfort;
     private FlymeSwitchRow switchWindowFollow;
     private FlymeSwitchRow switchWipersOnLock;
     private FlymeSwitchRow switchNavFix;
     private FlymeSwitchRow switchUsbIcon;
+    private FlymeSwitchRow switchScenarios;
     private View settingsClimate;
     private FlymeSegmentedGroup autoLockTimeGroup;
     private Dialog rvcProgress;
     private Dialog ttlProgress;
+    private Dialog hvacProgress;
     private boolean rvcBusy;
     private boolean ttlBusy;
+    private boolean hvacBusy;
     private TextView applyResult;
     private boolean binding;
 
@@ -99,13 +107,17 @@ public final class SettingsFragment extends Fragment {
         switchSpeedAutoLock = view.findViewById(R.id.switchSpeedAutoLock);
         switchRvcBlack = view.findViewById(R.id.switchRvcBlack);
         switchTtl65 = view.findViewById(R.id.switchTtl65);
+        switchHvacDigital = view.findViewById(R.id.switchHvacDigital);
         switchAutoLock = view.findViewById(R.id.switchAutoLock);
+        switchLockStatusBar = view.findViewById(R.id.switchLockStatusBar);
+        settingsAutoLockApps = view.findViewById(R.id.settingsAutoLockApps);
         switchClimate = view.findViewById(R.id.switchClimate);
         switchComfort = view.findViewById(R.id.switchComfort);
         switchWindowFollow = view.findViewById(R.id.switchWindowFollow);
         switchWipersOnLock = view.findViewById(R.id.switchWipersOnLock);
         switchNavFix = view.findViewById(R.id.switchNavFix);
         switchUsbIcon = view.findViewById(R.id.switchUsbIcon);
+        switchScenarios = view.findViewById(R.id.switchScenarios);
         settingsClimate = view.findViewById(R.id.settingsClimate);
         autoLockTimeGroup = view.findViewById(R.id.autoLockTimeGroup);
         applyResult = view.findViewById(R.id.applyResult);
@@ -221,9 +233,43 @@ public final class SettingsFragment extends Fragment {
             beginTtl65(checked);
         });
 
+        switchHvacDigital.setChecked(Prefs.hvacDigital(c));
+        switchHvacDigital.setOnCheckedChangeListener((b, checked) -> {
+            if (binding || hvacBusy) return;
+            if (checked) {
+                binding = true;
+                switchHvacDigital.setChecked(false);
+                binding = false;
+                Dialog confirm = FlymeDialog.showConfirm(c,
+                        getString(R.string.hvac_digital_confirm_title),
+                        getString(R.string.hvac_digital_confirm_message),
+                        getString(R.string.confirm_yes),
+                        getString(R.string.cancel),
+                        () -> beginHvacDigital(true));
+                if (confirm != null) {
+                    confirm.setOnDismissListener(d -> {
+                        if (hvacBusy) return;
+                        binding = true;
+                        switchHvacDigital.setChecked(false);
+                        binding = false;
+                    });
+                }
+            } else {
+                beginHvacDigital(false);
+            }
+        });
+
         switchAutoLock.setChecked(Prefs.autoLock(c));
         autoLockTimeGroup.check(autoLockButton(Prefs.autoLockTimeoutSec(c)));
         updateAutoLockTimeVisibility(Prefs.autoLock(c));
+        switchLockStatusBar.setChecked(Prefs.lockStatusBar(c));
+        switchLockStatusBar.setOnCheckedChangeListener((b, checked) -> {
+            if (binding) return;
+            Prefs.setLockStatusBar(requireContext(), checked);
+        });
+        settingsAutoLockApps.setOnClickListener(v ->
+                AutoLockAppsDialog.show(requireContext(), this::updateAutoLockAppsButton));
+        updateAutoLockAppsButton();
         switchAutoLock.setOnCheckedChangeListener((b, checked) -> {
             if (binding) return;
             Prefs.setAutoLock(requireContext(), checked);
@@ -269,6 +315,16 @@ public final class SettingsFragment extends Fragment {
             if (binding) return;
             Prefs.setHideUsbIcon(c, checked);
             StatusIconService.sync(c);
+        });
+
+        switchScenarios.setChecked(Prefs.scenariosVisible(c));
+        switchScenarios.setOnCheckedChangeListener((button, checked) -> {
+            if (binding) return;
+            Prefs.setScenariosVisible(c, checked);
+            if (requireActivity() instanceof MainActivity) {
+                ((MainActivity) requireActivity()).refreshScenariosNav();
+            }
+            com.ex2tools.iv.scenarios.ScenarioService.sync(c);
         });
 
         switchWindowFollow.setChecked(Prefs.windowFollowDoor(c));
@@ -369,6 +425,10 @@ public final class SettingsFragment extends Fragment {
             try { ttlProgress.dismiss(); } catch (Throwable ignored) {}
             ttlProgress = null;
         }
+        if (hvacProgress != null) {
+            try { hvacProgress.dismiss(); } catch (Throwable ignored) {}
+            hvacProgress = null;
+        }
         super.onDestroyView();
     }
 
@@ -414,6 +474,11 @@ public final class SettingsFragment extends Fragment {
             switchTtl65.setChecked(Prefs.ttl65(c));
             binding = false;
         }
+        if (switchHvacDigital != null && !hvacBusy) {
+            binding = true;
+            switchHvacDigital.setChecked(Prefs.hvacDigital(c));
+            binding = false;
+        }
         if (switchAutoLock != null) {
             binding = true;
             boolean autoLock = Prefs.autoLock(c);
@@ -421,6 +486,9 @@ public final class SettingsFragment extends Fragment {
             if (autoLockTimeGroup != null) {
                 autoLockTimeGroup.check(autoLockButton(Prefs.autoLockTimeoutSec(c)));
                 updateAutoLockTimeVisibility(autoLock);
+            }
+            if (switchLockStatusBar != null) {
+                switchLockStatusBar.setChecked(Prefs.lockStatusBar(c));
             }
             binding = false;
         }
@@ -438,6 +506,7 @@ public final class SettingsFragment extends Fragment {
             binding = true;
             switchNavFix.setChecked(Prefs.navFix(c));
             switchUsbIcon.setChecked(Prefs.hideUsbIcon(c));
+            switchScenarios.setChecked(Prefs.scenariosVisible(c));
             binding = false;
         }
         if (switchComfort != null) {
@@ -684,6 +753,85 @@ public final class SettingsFragment extends Fragment {
         }
     }
 
+    private void beginHvacDigital(final boolean enable) {
+        final Context app = requireContext().getApplicationContext();
+        hvacBusy = true;
+        showHvacProgress(enable);
+        new Thread(() -> {
+            boolean ok;
+            try {
+                ok = enable
+                        ? HvacDigitalPatch.apply(app)
+                        : HvacDigitalPatch.remove(app);
+            } catch (Throwable t) {
+                LogStore.add(app, "hvac digital failed: " + t);
+                ok = false;
+            }
+            boolean result = ok;
+            new Handler(Looper.getMainLooper()).post(
+                    () -> finishHvacDigital(enable, result, app));
+        }, "hvac-digital").start();
+    }
+
+    private void showHvacProgress(boolean enable) {
+        Context c = requireContext();
+        if (hvacProgress != null) {
+            try { hvacProgress.dismiss(); } catch (Throwable ignored) {}
+        }
+        hvacProgress = new Dialog(c, R.style.Theme_EX2ToolsIV_Dialog);
+        hvacProgress.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        hvacProgress.setContentView(R.layout.dialog_rvc_progress);
+        hvacProgress.setCanceledOnTouchOutside(false);
+        hvacProgress.setCancelable(false);
+        TextView title = hvacProgress.findViewById(R.id.progressTitle);
+        TextView message = hvacProgress.findViewById(R.id.progressMessage);
+        ProgressBar bar = hvacProgress.findViewById(R.id.progressBar);
+        title.setText(enable ? R.string.hvac_digital_applying
+                : R.string.hvac_digital_removing);
+        message.setText(R.string.hvac_digital_progress_message);
+        bar.setIndeterminate(true);
+        Window window = hvacProgress.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            window.setDimAmount(0.55f);
+            window.setGravity(Gravity.CENTER);
+            int width = (int) (c.getResources().getDisplayMetrics().widthPixels * 0.52f);
+            window.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT);
+        }
+        hvacProgress.show();
+    }
+
+    private void finishHvacDigital(boolean enable, boolean ok, Context app) {
+        hvacBusy = false;
+        if (hvacProgress != null) {
+            try { hvacProgress.dismiss(); } catch (Throwable ignored) {}
+            hvacProgress = null;
+        }
+        if (ok) {
+            Prefs.setHvacDigital(app, enable);
+        }
+        if (!isAdded()) return;
+        Context c = requireContext();
+        binding = true;
+        switchHvacDigital.setChecked(ok ? enable : !enable);
+        binding = false;
+        if (ok) {
+            Toast.makeText(c, enable ? R.string.hvac_digital_enabled
+                    : R.string.hvac_digital_disabled, Toast.LENGTH_SHORT).show();
+        } else {
+            String message = getString(R.string.hvac_digital_failed);
+            String detail = HvacDigitalPatch.lastMessage();
+            if (detail != null && !detail.isEmpty()) {
+                message += "\n\n" + detail;
+            }
+            FlymeDialog.showMessage(c,
+                    getString(R.string.hvac_digital_title),
+                    message,
+                    getString(R.string.ok), null);
+        }
+    }
+
     private int applyToken;
 
     /**
@@ -754,6 +902,20 @@ public final class SettingsFragment extends Fragment {
         if (autoLockTimeGroup != null) {
             autoLockTimeGroup.setVisibility(enabled ? View.VISIBLE : View.GONE);
         }
+        if (switchLockStatusBar != null) {
+            switchLockStatusBar.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        }
+        if (settingsAutoLockApps != null) {
+            settingsAutoLockApps.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void updateAutoLockAppsButton() {
+        if (settingsAutoLockApps == null || !isAdded()) return;
+        int count = Prefs.autoLockExcludedApps(requireContext()).size();
+        settingsAutoLockApps.setText(count > 0
+                ? getString(R.string.settings_auto_lock_apps_count, count)
+                : getString(R.string.settings_auto_lock_apps));
     }
 
     private static int autoLockButton(int seconds) {

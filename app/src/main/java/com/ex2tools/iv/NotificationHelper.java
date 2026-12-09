@@ -1,6 +1,7 @@
 package com.ex2tools.iv;
 
 import android.app.Notification;
+import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
@@ -31,6 +32,8 @@ public final class NotificationHelper {
     public static final int ID_WINDOW = 2117;
     public static final int ID_WIPERS_ON_LOCK = 2118;
     public static final int ID_NAVFIX = 2119;
+    public static final int ID_SCENARIOS = 2120;
+    public static final int ID_SCENARIO_NOTICE = 2121;
 
     private NotificationHelper() {
     }
@@ -221,6 +224,32 @@ public final class NotificationHelper {
                 .setOngoing(true)
                 .setContentIntent(openApp(c))
                 .build();
+    }
+
+    public static Notification scenarios(Context c, String count) {
+        return base(c, App.CH_SCENARIOS, R.drawable.ic_scenarios,
+                c.getString(R.string.scenarios_notification_title),
+                c.getString(R.string.scenarios_notification_text, count))
+                .setOngoing(true)
+                .setContentIntent(openApp(c))
+                .build();
+    }
+
+    public static void scenarioNotice(Context c, String text) {
+        try {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            Notification notification = new NotificationCompat.Builder(c, App.CH_SCENARIOS)
+                    .setSmallIcon(R.drawable.ic_scenarios)
+                    .setContentTitle(c.getString(R.string.scenarios_notification_title))
+                    .setContentText(text)
+                    .setColor(ContextCompat.getColor(c, R.color.accent))
+                    .setAutoCancel(true)
+                    .setContentIntent(openApp(c))
+                    .build();
+            nm.notify(ID_SCENARIO_NOTICE, notification);
+        } catch (Throwable ignored) {
+        }
     }
 
     private static NotificationCompat.Builder base(Context c, String channel,

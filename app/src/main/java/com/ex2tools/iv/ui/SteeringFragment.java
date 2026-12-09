@@ -27,7 +27,6 @@ import com.ex2tools.iv.media.MediaBridgeService;
 import com.ex2tools.iv.service.MicToastSuppressor;
 import com.ex2tools.iv.voice.SteeringButton;
 import com.ex2tools.iv.voice.SteeringKeysService;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -95,7 +94,7 @@ public final class SteeringFragment extends Fragment {
             title.setText(button.label);
             assignment.setText(button.action(context).label);
             FlymePress.bind(row);
-            row.setOnClickListener(v -> new MaterialAlertDialogBuilder(context)
+            row.setOnClickListener(v -> new FlymeDialogBuilder(context)
                     .setTitle(button.label)
                     .setSingleChoiceItems(labels, button.action(context).ordinal(), (dialog, index) -> {
                         SteeringButton.Action action = actions[index];

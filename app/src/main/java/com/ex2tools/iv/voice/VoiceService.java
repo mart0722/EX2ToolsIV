@@ -32,6 +32,7 @@ import com.ex2tools.iv.LogStore;
 import com.ex2tools.iv.NotificationHelper;
 import com.ex2tools.iv.Prefs;
 import com.ex2tools.iv.R;
+import com.ex2tools.iv.scenarios.ScenarioService;
 
 import org.json.JSONObject;
 import org.vosk.Model;
@@ -636,6 +637,7 @@ public final class VoiceService extends Service {
             resetTimeout();
             return;
         }
+        broadcastVoiceText(text);
         if (pendingFinal.length() == 0) {
             String candidate = text;
             String partial = lastPartial;
@@ -677,6 +679,17 @@ public final class VoiceService extends Service {
         endCommandSession();
     }
 
+    private void broadcastVoiceText(String text) {
+        if (text == null || text.trim().isEmpty()) return;
+        try {
+            Intent intent = new Intent(ScenarioService.ACTION_VOICE_TEXT)
+                    .setPackage(getPackageName())
+                    .putExtra(ScenarioService.EXTRA_VOICE_TEXT, text);
+            sendBroadcast(intent);
+        } catch (Throwable ignored) {
+        }
+    }
+
     private void handleWakeText(String text) {
         if (!isWake(text)) return;
         long now = System.currentTimeMillis();
@@ -709,6 +722,7 @@ public final class VoiceService extends Service {
         if (lastPartial != null && lastPartial.length() > text.length()) text = lastPartial;
         pendingFinal.setLength(0);
         if (text != null && !text.isEmpty()) {
+            broadcastVoiceText(text);
             VoiceCommands.Result result = VoiceCommands.execute(this, text);
             if (result.handled) {
                 handled = true;

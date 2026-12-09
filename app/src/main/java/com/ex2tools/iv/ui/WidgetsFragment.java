@@ -40,7 +40,6 @@ import com.ex2tools.iv.widgets.WidgetIconSizes;
 import com.ex2tools.iv.widgets.WidgetUpdateService;
 import com.ex2tools.iv.widgets.WidgetsCommon;
 
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -71,6 +70,9 @@ public final class WidgetsFragment extends Fragment {
             WidgetsCommon.SIZE_BATTERY_RANGE,
             WidgetsCommon.SIZE_REAL_RANGE,
             WidgetsCommon.SIZE_CPU,
+            WidgetsCommon.SIZE_VOLUME,
+            WidgetsCommon.SIZE_MUTE,
+            WidgetsCommon.SIZE_PLAYER,
             WidgetsCommon.SIZE_WIPERS,
             WidgetsCommon.SIZE_POWER_OFF,
             WidgetsCommon.SIZE_LOCK,
@@ -359,7 +361,7 @@ public final class WidgetsFragment extends Fragment {
             for (int i = 0; i < instances.size(); i++) {
                 if (instances.get(i).id() == selectedAppWidgets.getOrDefault(key, -1)) checked = i;
             }
-            new MaterialAlertDialogBuilder(c)
+            new FlymeAlertDialogBuilder(c)
                     .setTitle(widgetLabel(key))
                     .setSingleChoiceItems(names, checked, (dialog, index) -> {
                         select.accept(index);
@@ -962,17 +964,44 @@ public final class WidgetsFragment extends Fragment {
 
             boolean apps = WidgetsCommon.SIZE_APPS.equals(key);
             boolean speed = WidgetsCommon.SIZE_SPEED.equals(key);
+            boolean globalSize = Prefs.widgetsGlobalSize(context);
+            int override = Prefs.overlaySizeOverridePct(context, selectedKey);
+            int sizePct = globalSize
+                    ? (override > 0 ? override : Prefs.overlayGlobalSizePct(context))
+                    : (speed ? Prefs.widgetSizePct(context, selectedKey)
+                            : Prefs.overlaySizePct(context, selectedKey));
 
             Runnable restart = () -> OverlayWidgetService.restart(context);
             sizeRow = addPercentRow(options,
                     speed ? R.string.widgets_speed_size : R.string.widgets_overlay_size,
-                    Prefs.WIDGET_SIZE_MIN_PCT, speed ? Prefs.WIDGET_SIZE_MAX_PCT : 200,
-                    speed ? Prefs.widgetSizePct(context, selectedKey)
-                            : Prefs.overlaySizePct(context, selectedKey),
+                    Prefs.WIDGET_SIZE_MIN_PCT,
+                    (speed || globalSize) ? Prefs.WIDGET_SIZE_MAX_PCT : 200,
+                    sizePct,
                     true, pct -> {
-                        if (speed) Prefs.setWidgetSizePct(context, selectedKey, pct);
-                        else Prefs.setOverlaySizePct(context, selectedKey, pct);
+                        if (Prefs.widgetsGlobalSize(context)) {
+                            Prefs.setOverlaySizeOverridePct(context, selectedKey, pct);
+                        } else if (speed) {
+                            Prefs.setWidgetSizePct(context, selectedKey, pct);
+                        } else {
+                            Prefs.setOverlaySizePct(context, selectedKey, pct);
+                        }
                     }, restart);
+            if (globalSize) {
+                TextView auto = new TextView(context);
+                auto.setText(R.string.widgets_size_auto);
+                auto.setTextColor(context.getColor(R.color.flyme_blue));
+                auto.setTextSize(18f);
+                auto.setGravity(android.view.Gravity.END);
+                auto.setPadding(0, Math.round(4 * context.getResources()
+                        .getDisplayMetrics().density), 0, Math.round(4 * context.getResources()
+                        .getDisplayMetrics().density));
+                auto.setOnClickListener(v -> {
+                    Prefs.setOverlaySizeOverridePct(context, selectedKey, -1);
+                    configure(selectedKey);
+                    restart.run();
+                });
+                options.addView(auto);
+            }
 
             addSharedSettings(key, options, false);
 
@@ -1043,7 +1072,19 @@ public final class WidgetsFragment extends Fragment {
         void updateAppearance() {
             boolean glass = usesGlass(context);
             if (sizeRow != null) {
-                sizeRow.setVisibility(Prefs.widgetsGlobalSize(context) ? View.GONE : View.VISIBLE);
+                sizeRow.setVisibility(View.VISIBLE);
+                if (configuredKey != null) {
+                    boolean speed = WidgetsCommon.SIZE_SPEED.equals(key);
+                    int override = Prefs.overlaySizeOverridePct(context, configuredKey);
+                    int pct = Prefs.widgetsGlobalSize(context)
+                            ? (override > 0 ? override : Prefs.overlayGlobalSizePct(context))
+                            : (speed ? Prefs.widgetSizePct(context, configuredKey)
+                                    : Prefs.overlaySizePct(context, configuredKey));
+                    SeekBar seek = sizeRow.findViewById(R.id.widgetIconSize);
+                    TextView value = sizeRow.findViewById(R.id.widgetIconSizeValue);
+                    if (seek != null) seek.setProgress(pct);
+                    if (value != null) value.setText(getString(R.string.widgets_percent_fmt, pct));
+                }
             }
         }
     }

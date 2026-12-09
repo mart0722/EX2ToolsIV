@@ -139,7 +139,19 @@
         </receiver>
 
         <receiver
+            android:name=".service.WakeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.ACTION_BOOT_HU" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".status.WifiActionReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".status.OverlayToggleReceiver"
             android:exported="false" />
 
         <receiver
@@ -212,6 +224,10 @@
 
         <service
             android:name=".status.StatusIconService"
+            android:exported="false" />
+
+        <service
+            android:name=".scenarios.ScenarioService"
             android:exported="false" />
 
         <service
@@ -422,6 +438,18 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_cpu" />
+        </receiver>
+        <receiver android:name=".widgets.VolumeWidgetProvider" android:exported="true" android:label="@string/widget_name_volume">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_volume" />
+        </receiver>
+        <receiver android:name=".widgets.MuteWidgetProvider" android:exported="true" android:label="@string/widget_name_mute">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_mute" />
         </receiver>
         <receiver android:name=".widgets.LockWidgetProvider" android:exported="true" android:label="@string/widget_name_lock">
             <intent-filter>

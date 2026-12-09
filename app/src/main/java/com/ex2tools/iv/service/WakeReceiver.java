@@ -5,7 +5,9 @@ import android.content.Context;
 import android.content.Intent;
 
 import com.ex2tools.iv.Prefs;
+import com.ex2tools.iv.scenarios.ScenarioService;
 import com.ex2tools.iv.screenshot.ScreenshotButtonService;
+import com.ex2tools.iv.servicemode.ServiceModeManager;
 import com.ex2tools.iv.status.StatusIconService;
 import com.ex2tools.iv.tasks.TaskManagerButtonService;
 import com.ex2tools.iv.widgets.WidgetUpdateService;
@@ -27,5 +29,8 @@ public final class WakeReceiver extends BroadcastReceiver {
         WidgetUpdateService.sync(context);
         ScreenshotButtonService.sync(context);
         TaskManagerButtonService.sync(context);
+        if (!ServiceModeManager.isActive(context) && ScenarioService.hasWakeTrigger(context)) {
+            ScenarioService.startWake(context);
+        }
     }
 }

@@ -380,7 +380,7 @@ public final class QrUploadServer {
                       <li><span class="num">3</span><div><b>Подтвердите на ГУ</b><small>Диалог установки появится на экране автомобиля</small></div></li>
                     </ol>
                     <label class="label" for="f">Файл приложения <span class="badge">.apk .xapk .apks .apkm</span></label>
-                    <input id="f" type="file" accept=".apk,.xapk,.apks,.apkm,application/vnd.android.package-archive,application/octet-stream">
+                    <input id="f" type="file" accept=".apk,.xapk,.apks,.apkm">
                     <button id="b">Загрузить и установить</button>
                     <progress id="p" max="100" value="0"></progress>
                     <div id="s" class="status" aria-live="polite">Ожидание файла…</div>

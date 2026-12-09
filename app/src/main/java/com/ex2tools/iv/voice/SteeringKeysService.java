@@ -17,6 +17,7 @@ import com.ex2tools.iv.LogStore;
 import com.ex2tools.iv.Prefs;
 import com.ex2tools.iv.R;
 import com.ex2tools.iv.apps.SteeringPatch;
+import com.ex2tools.iv.scenarios.ScenarioService;
 
 /** Button handling runs independently of speech recognition and microphone access. */
 public final class SteeringKeysService extends Service {
@@ -26,21 +27,33 @@ public final class SteeringKeysService extends Service {
     private boolean registered;
     private final BroadcastReceiver keys = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
-            if (!Prefs.steeringClimate(c) || mode == null || i == null) return;
+            if (i == null) return;
             if (VoiceService.ACTION_ECARX_KEY.equals(i.getAction())) {
+                if (!Prefs.steeringClimate(c) || mode == null) return;
                 if (i.getIntExtra("ecarx.extra.ECARX_KEY_ACTION_TYPE", -1) != 0) return;
                 long now = android.os.SystemClock.elapsedRealtime();
                 if (now - lastTap < 100) return;
                 lastTap = now;
                 mode.tap(SteeringKeysService.this::voice);
             } else if ("com.ex2tools.iv.CLIMATE_STEERING_KEY".equals(i.getAction())) {
-                mode.key(i.getIntExtra("key", 0));
+                int key = i.getIntExtra("key", 0);
+                try {
+                    sendBroadcast(new Intent(ScenarioService.ACTION_STEERING_KEY)
+                            .setPackage(getPackageName())
+                            .putExtra(ScenarioService.EXTRA_STEERING_KEY, key));
+                } catch (Throwable ignored) {
+                }
+                if (Prefs.steeringClimate(c) && mode != null) mode.key(key);
             }
         }
     };
     private final Runnable keepAlive = new Runnable() {
         @Override public void run() {
-            if (!Prefs.steeringClimate(SteeringKeysService.this)) { stopSelf(); return; }
+            if (!Prefs.steeringClimate(SteeringKeysService.this)
+                    && !ScenarioService.hasSteeringTrigger(SteeringKeysService.this)) {
+                stopSelf();
+                return;
+            }
             startKeyServer(SteeringKeysService.this);
             main.postDelayed(this, 15000);
         }
@@ -58,7 +71,7 @@ public final class SteeringKeysService extends Service {
 
     public static void sync(Context c) {
         Intent i = new Intent(c, SteeringKeysService.class);
-        if (Prefs.steeringClimate(c)) {
+        if (Prefs.steeringClimate(c) || ScenarioService.hasSteeringTrigger(c)) {
             try { ContextCompat.startForegroundService(c, i); }
             catch (Throwable t) { LogStore.add(c, "steering start: " + t); }
         } else c.stopService(i);
@@ -85,7 +98,10 @@ public final class SteeringKeysService extends Service {
         }
     }
     @Override public int onStartCommand(Intent i, int flags, int id) {
-        if (!Prefs.steeringClimate(this)) { stopSelf(); return START_NOT_STICKY; }
+        if (!Prefs.steeringClimate(this) && !ScenarioService.hasSteeringTrigger(this)) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         return START_STICKY;
     }
     @Override public void onDestroy() {
