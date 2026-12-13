@@ -1293,4 +1293,21 @@
     <string name="widget_player_play">Воспроизведение</string>
     <string name="widget_player_pause">Пауза</string>
     <string name="widget_player_next">Следующий трек</string>
+    <string name="parking_widget_name">Климат на стоянке</string>
+    <string name="parking_widget_snow">Зимний пейзаж</string>
+    <string name="parking_widget_exit">Выключить климат на стоянке</string>
+    <string name="parking_city_outside">На улице %1$s</string>
+    <string name="parking_widget_heading">КЛИМАТ НА СТОЯНКЕ</string>
+    <string name="parking_widget_30">30 мин</string>
+    <string name="parking_widget_60">1 ч</string>
+    <string name="parking_widget_120">2 ч</string>
+    <string name="parking_widget_inactive">Выключен</string>
+    <string name="parking_widget_pending">Включение…</string>
+    <string name="parking_widget_stop">Выключить</string>
+    <string name="parking_widget_stopping">Выключение…</string>
+    <string name="parking_widget_active">Включён · %1$s</string>
+    <string name="parking_widget_requires_park">Для климата на стоянке переключитесь в P</string>
+    <string name="parking_widget_unavailable">Не удалось установить срок климата на стоянке</string>
+    <string name="parking_widget_display_failed">Не удалось обновить время на экране Flyme</string>
+    <string name="parking_widget_stop_failed">ГУ не подтвердило остановку климата на стоянке</string>
 </resources>

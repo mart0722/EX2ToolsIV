@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.ex2tools.iv.service.ParkingCityInfo xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cityInfo"
+    android:layout_width="wrap_content"
+    android:layout_height="224dp"
+    android:layout_gravity="top|center_horizontal">
+
+    <view
+        class="com.ex2tools.iv.service.ParkingCityInfo$Clock"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:fontFamily="@font/orbitron"
+        android:format12Hour="HH:mm"
+        android:format24Hour="HH:mm"
+        android:letterSpacing="-0.018"
+        android:padding="4dp"
+        android:singleLine="true"
+        android:textColor="#FFFFFF"
+        android:textSize="112dp" />
+
+    <view
+        class="com.ex2tools.iv.service.ParkingCityInfo$Outside"
+        android:id="@+id/cityOutside"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:fontFamily="sans-serif-medium"
+        android:padding="4dp"
+        android:singleLine="true"
+        android:textColor="#E0EDFF"
+        android:textSize="24dp" />
+</com.ex2tools.iv.service.ParkingCityInfo>

@@ -86,6 +86,7 @@ public final class WidgetsCommon {
     public static final String SIZE_LOCK = "lock";
     public static final String SIZE_APPS = "apps";
     public static final String SIZE_CLIMATE = "climate";
+    public static final String SIZE_PARKING = "parking";
 
     public static boolean isStandaloneVehicleButton(String key) {
         return SIZE_WIPERS.equals(key) || SIZE_POWER_OFF.equals(key)

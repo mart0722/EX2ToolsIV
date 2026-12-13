@@ -76,7 +76,8 @@ public final class WidgetsFragment extends Fragment {
             WidgetsCommon.SIZE_WIPERS,
             WidgetsCommon.SIZE_POWER_OFF,
             WidgetsCommon.SIZE_LOCK,
-            WidgetsCommon.SIZE_CLIMATE
+            WidgetsCommon.SIZE_CLIMATE,
+            WidgetsCommon.SIZE_PARKING
     };
 
     private SeekBar opacity;
@@ -416,6 +417,16 @@ public final class WidgetsFragment extends Fragment {
         });
         individualIconLabels.put(key, row);
         body.addView(row);
+    }
+
+    private void addParkingSettings(Context c, LinearLayout body) {
+        FlymeSwitchRow snow = new FlymeSwitchRow(c);
+        snow.setText(getString(R.string.parking_widget_snow));
+        snow.setChecked(Prefs.parkingWidgetSnow(c));
+        snow.setOnCheckedChangeListener((button, checked) -> {
+            if (!binding) Prefs.setParkingWidgetSnow(c, checked);
+        });
+        body.addView(snow);
     }
 
     private void addHeatingSettings(Context c, LinearLayout body, boolean fullCells) {
@@ -1020,6 +1031,8 @@ public final class WidgetsFragment extends Fragment {
             addPercentRow(options, R.string.widgets_overlay_alpha, 0, 100,
                     Prefs.overlayAlphaPct(context, selectedKey), false,
                     pct -> Prefs.setOverlayAlphaPct(context, selectedKey, pct), restart);
+
+            if (WidgetsCommon.SIZE_PARKING.equals(selectedKey)) addParkingSettings(context, options);
 
             Prefs.OverlayCells cells = Prefs.overlayCells(context, selectedKey);
             if (WidgetsCommon.SIZE_VENT.equals(selectedKey) || WidgetsCommon.SIZE_HEATING.equals(selectedKey)) {

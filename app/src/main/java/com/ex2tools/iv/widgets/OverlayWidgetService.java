@@ -56,6 +56,13 @@ public final class OverlayWidgetService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<OverlaySpec> specs = new ArrayList<>();
     public static volatile boolean running;
+    private static boolean parkingScreenVisible;
+
+    public static void setParkingScreenVisible(boolean visible) {
+        parkingScreenVisible = visible;
+        OverlayWidgetService service = instance;
+        if (service != null && !service.destroyed) requestUpdate(service);
+    }
     private static volatile OverlayWidgetService instance;
     private WindowManager windowManager;
     private volatile boolean destroyed;
@@ -148,7 +155,7 @@ public final class OverlayWidgetService extends Service {
                 if (lockScreen && WidgetsCommon.SIZE_SPEED.equals(spec.key)) {
                     visible = Prefs.speedOnLockScreen(OverlayWidgetService.this);
                 }
-                boolean show = active && visible;
+                boolean show = active && visible && !parkingScreenVisible;
                 if (show) {
                     boolean created = ensure(spec);
                     if (WidgetsCommon.SIZE_CPU.equals(spec.key) && spec.view != null) {
@@ -896,7 +903,8 @@ public final class OverlayWidgetService extends Service {
                     WidgetsCommon.SIZE_POWER_OFF,
                     WidgetsCommon.SIZE_LOCK,
                     WidgetsCommon.SIZE_APPS,
-                    WidgetsCommon.SIZE_CLIMATE
+                    WidgetsCommon.SIZE_CLIMATE,
+                    WidgetsCommon.SIZE_PARKING
             };
         }
     }

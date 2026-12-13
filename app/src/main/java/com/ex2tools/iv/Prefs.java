@@ -645,6 +645,14 @@ public final class Prefs {
         get(c).edit().putFloat("speed_cache", value).apply();
     }
 
+    public static boolean parkingWidgetSnow(Context c) {
+        return get(c).getBoolean("parking_widget_snow", false);
+    }
+
+    public static void setParkingWidgetSnow(Context c, boolean value) {
+        get(c).edit().putBoolean("parking_widget_snow", value).apply();
+    }
+
     public static boolean overlayEnabled(Context c, String key) {
         return get(c).getBoolean("overlay_" + key + "_enabled", false);
     }

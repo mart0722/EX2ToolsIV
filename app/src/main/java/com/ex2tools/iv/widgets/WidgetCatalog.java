@@ -96,6 +96,8 @@ public final class WidgetCatalog {
                 R.layout.widget_apps, 84, 84, 560, 700);
         add(WidgetsCommon.SIZE_CLIMATE, R.string.climate_overlay,
                 R.layout.widget_climate_control, 300, 160, 800, 40);
+        add(WidgetsCommon.SIZE_PARKING, R.string.parking_widget_name,
+                R.layout.widget_parking, 300, 160, 800, 240);
     }
 
     private static void add(String key, int labelRes, int layoutRes,

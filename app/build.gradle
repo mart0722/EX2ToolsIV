@@ -91,6 +91,7 @@ tasks.matching { it.name == 'preBuild' }.configureEach {
 }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
     compileOnly project(':car-stubs')
 
     implementation 'androidx.appcompat:appcompat:1.7.0'

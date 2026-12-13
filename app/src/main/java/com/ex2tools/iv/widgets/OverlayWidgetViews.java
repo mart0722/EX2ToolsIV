@@ -30,6 +30,7 @@ import com.ex2tools.iv.car.Telemetry;
 import com.ex2tools.iv.climate.Thermostat;
 import com.ex2tools.iv.lock.LockActivity;
 import com.ex2tools.iv.media.MediaSessionWatcher;
+import com.ex2tools.iv.service.ParkingClimateWidget;
 import com.ex2tools.iv.voice.SystemControls;
 
 import java.text.DecimalFormatSymbols;
@@ -186,6 +187,9 @@ final class OverlayWidgetViews {
             case WidgetsCommon.SIZE_CLIMATE:
                 updateClimate(c, root);
                 break;
+            case WidgetsCommon.SIZE_PARKING:
+                updateParking(root);
+                break;
             case WidgetsCommon.SIZE_CLOCK:
             case WidgetsCommon.SIZE_CLOCK_LARGE:
                 updateClock(c, root, WidgetsCommon.SIZE_CLOCK_LARGE.equals(key), width);
@@ -341,6 +345,12 @@ final class OverlayWidgetViews {
                 click(c, root, R.id.wg_climate_minus, WidgetsCommon.CLIMATE_TARGET_MINUS);
                 click(c, root, R.id.wg_climate_plus, WidgetsCommon.CLIMATE_TARGET_PLUS);
                 click(c, root, R.id.wg_climate_status, WidgetsCommon.CLIMATE_TOGGLE);
+                break;
+            case WidgetsCommon.SIZE_PARKING:
+                root.findViewById(R.id.parking_stop).setOnClickListener(v -> ParkingClimateWidget.stop(c));
+                root.findViewById(R.id.parking_30).setOnClickListener(v -> ParkingClimateWidget.select(c, 30));
+                root.findViewById(R.id.parking_60).setOnClickListener(v -> ParkingClimateWidget.select(c, 60));
+                root.findViewById(R.id.parking_120).setOnClickListener(v -> ParkingClimateWidget.select(c, 120));
                 break;
             default:
                 break;
@@ -903,6 +913,42 @@ final class OverlayWidgetViews {
         float timeWidth = digitWidth * 6 + paint.measureText(":") * 2;
         float scale = Math.min(1f, Math.max(1, available - 2) / timeWidth);
         time.setTextSize(TypedValue.COMPLEX_UNIT_PX, maxTextPx * scale);
+    }
+
+    private static void updateParking(View root) {
+        int active = ParkingClimateWidget.activeMinutes();
+        int pending = ParkingClimateWidget.pendingMinutes();
+        updateParkingButton(root, R.id.parking_30, 30, active, pending);
+        updateParkingButton(root, R.id.parking_60, 60, active, pending);
+        updateParkingButton(root, R.id.parking_120, 120, active, pending);
+        Context context = root.getContext();
+        String status;
+        if (pending != 0) {
+            status = context.getString(pending == active ? R.string.parking_widget_stopping
+                    : R.string.parking_widget_pending);
+        } else if (active != 0) {
+            int duration = switch (active) {
+                case 30 -> R.string.parking_widget_30;
+                case 60 -> R.string.parking_widget_60;
+                default -> R.string.parking_widget_120;
+            };
+            status = context.getString(R.string.parking_widget_active, context.getText(duration));
+        } else {
+            status = context.getString(R.string.parking_widget_inactive);
+        }
+        boolean showStop = ParkingClimateWidget.showStop(active, pending);
+        root.findViewById(R.id.parking_stop).setVisibility(showStop ? View.VISIBLE : View.GONE);
+        TextView label = root.findViewById(R.id.parking_status);
+        label.setGravity(showStop ? Gravity.START | Gravity.CENTER_VERTICAL : Gravity.END | Gravity.TOP);
+        label.setText(status);
+    }
+
+    private static void updateParkingButton(View root, int id, int minutes, int active, int pending) {
+        View button = root.findViewById(id);
+        button.setEnabled(pending == 0);
+        button.setSelected(minutes == active);
+        button.setBackgroundResource(minutes == active ? R.drawable.bg_wg_parking_active
+                : R.drawable.bg_wg_chip);
     }
 
     private static void updateClimate(Context c, View root) {
