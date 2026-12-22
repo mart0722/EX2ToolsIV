@@ -409,9 +409,12 @@ public final class ScenarioEngine {
                 if (action.bool("on", true)) NavFixService.start(c);
                 else NavFixService.stop(c);
                 break;
-            case ScenarioTypes.A_TTL65:
-                Ttl65.apply(c, action.bool("on", true));
+            case ScenarioTypes.A_TTL65: {
+                // Keep the Settings switch and the boot reapply in step with the scenario.
+                boolean on = action.bool("on", true);
+                if (Ttl65.apply(c, on)) Prefs.setTtl65(c, on);
                 break;
+            }
             case ScenarioTypes.A_OPEN_COMPONENT:
                 openComponent(c, ScenarioValue.resolve(c, ctx, action.string("package", "")),
                         ScenarioValue.resolve(c, ctx, action.string("component", "")));
