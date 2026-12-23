@@ -10,70 +10,69 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Sapo-compatible TTL 65 setting.
+ * TTL 65 setting: outgoing traffic leaves the head unit with TTL/Hop Limit 65.
  *
- * The rules are applied in the mangle POSTROUTING chain for IPv4 and IPv6.
- * Enabling requires both rules to exist; disabling requires both to be gone.
- * The preference is updated only after that verification succeeds.
+ * The rules are built by {@link Ttl65Script}: a dedicated mangle chain that skips
+ * link-local and multicast traffic, so the USB link used by wired CarPlay keeps
+ * working. Enabling requires the chain and its jumps to exist; disabling requires
+ * them, and the unfiltered rules of older versions, to be gone. The preference is
+ * updated by callers only after that verification succeeds.
  */
 public final class Ttl65 {
 
     private static final int[] LOCAL_ADB_PORTS = {65010, 5555};
     private static volatile Boolean localAdbUsable;
+    private static final AtomicBoolean bootPending = new AtomicBoolean();
+    private static final int MAX_UNFINISHED_BOOT_APPLIES = 2;
 
     private Ttl65() {
     }
 
-    public static boolean apply(Context c, boolean enable) {
-        String out = runBest(script(enable), "TTL_OK");
+    /** Serialized: Settings, scenarios and the boot reapply must not interleave their scripts. */
+    public static synchronized boolean apply(Context c, boolean enable) {
+        String out = runBest(Ttl65Script.build(enable), Ttl65Script.OK);
         LogStore.add(c, "ttl65 " + (enable ? "on" : "off") + ": " + shortOutput(out));
-        return out != null && out.contains("TTL_OK");
+        return out != null && out.contains(Ttl65Script.OK);
     }
 
+    /**
+     * Reapplies the rules 30 s after boot. The boot receiver fires for several
+     * broadcasts per boot; only the first one schedules a reapply.
+     */
     public static void applyOnBoot(Context c) {
-        try {
-            Thread.sleep(30000L);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+        if (!bootPending.compareAndSet(false, true)) {
+            LogStore.add(c, "ttl65 boot reapply: already scheduled");
             return;
         }
-        if (!Prefs.ttl65(c)) return;
-        boolean ok = apply(c, true);
-        LogStore.add(c, "ttl65 boot reapply: " + (ok ? "ok" : "failed"));
-    }
-
-    private static String script(boolean enable) {
-        StringBuilder sh = new StringBuilder();
-        sh.append("V4=0\n");
-        sh.append("V6=0\n");
-        sh.append("for i in 1 2 3 4 5; do ");
-        sh.append("iptables -t mangle -D POSTROUTING -j TTL --ttl-set 65 ");
-        sh.append("2>/dev/null || break; done\n");
-        sh.append("for i in 1 2 3 4 5; do ");
-        sh.append("ip6tables -t mangle -D POSTROUTING -j HL --hl-set 65 ");
-        sh.append("2>/dev/null || break; done\n");
-
-        if (enable) {
-            sh.append("iptables -t mangle -A POSTROUTING -j TTL --ttl-set 65 2>&1\n");
-            sh.append("ip6tables -t mangle -A POSTROUTING -j HL --hl-set 65 2>&1\n");
+        try {
+            try {
+                Thread.sleep(30000L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+            if (!Prefs.ttl65(c)) return;
+            // Safety net against a boot loop: if the last two boot reapplies started
+            // but never finished (crash, hang, reboot mid-run), do not try again and
+            // turn the setting off. Two, so one power-off during the run is forgiven.
+            int unfinished = Prefs.ttl65BootUnfinished(c);
+            if (unfinished >= MAX_UNFINISHED_BOOT_APPLIES) {
+                Prefs.setTtl65(c, false);
+                Prefs.setTtl65BootUnfinished(c, 0);
+                LogStore.add(c, "ttl65 boot reapply: skipped, " + unfinished
+                        + " previous runs did not finish; setting turned off");
+                return;
+            }
+            Prefs.setTtl65BootUnfinished(c, unfinished + 1);
+            boolean ok = apply(c, true);
+            Prefs.setTtl65BootUnfinished(c, 0);
+            LogStore.add(c, "ttl65 boot reapply: " + (ok ? "ok" : "failed"));
+        } finally {
+            bootPending.set(false);
         }
-
-        sh.append("V4=$(iptables -t mangle -S POSTROUTING 2>/dev/null ");
-        sh.append("| grep -c 'ttl-set 65')\n");
-        sh.append("V6=$(ip6tables -t mangle -S POSTROUTING 2>/dev/null ");
-        sh.append("| grep -c 'hl-set 65')\n");
-        sh.append("echo \"TTL_V4=$V4\"\n");
-        sh.append("echo \"TTL_V6=$V6\"\n");
-        if (enable) {
-            sh.append("if [ \"${V4:-0}\" -gt 0 ] && [ \"${V6:-0}\" -gt 0 ]; ");
-            sh.append("then echo TTL_OK; else echo TTL_FAIL; fi\n");
-        } else {
-            sh.append("if [ \"${V4:-0}\" -eq 0 ] && [ \"${V6:-0}\" -eq 0 ]; ");
-            sh.append("then echo TTL_OK; else echo TTL_FAIL; fi\n");
-        }
-        return sh.toString();
     }
 
     private static String runBest(String script, String successMarker) {
@@ -106,18 +105,27 @@ public final class Ttl65 {
             process = new ProcessBuilder("sh", "-c", script)
                     .redirectErrorStream(true)
                     .start();
-            StringBuilder out = new StringBuilder();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                    process.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    out.append(line).append('\n');
+            // Read on a separate thread so the timeout below really applies: apply()
+            // is serialized, and a hung script must not block every later caller.
+            final StringBuffer out = new StringBuffer();
+            final Process p = process;
+            Thread reader = new Thread(() -> {
+                try (BufferedReader r = new BufferedReader(new InputStreamReader(
+                        p.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = r.readLine()) != null) {
+                        out.append(line).append('\n');
+                    }
+                } catch (Throwable ignored) {
                 }
-            }
+            }, "ttl65-out");
+            reader.setDaemon(true);
+            reader.start();
             if (!process.waitFor(45, TimeUnit.SECONDS)) {
-                process.destroy();
+                process.destroyForcibly();
                 out.append("SCRIPT_TIMEOUT\n");
             }
+            reader.join(2000L);
             return out.toString();
         } catch (Throwable t) {
             return "SCRIPT_ERROR: " + t;
