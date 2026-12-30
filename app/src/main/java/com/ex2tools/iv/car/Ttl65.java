@@ -15,8 +15,10 @@ import java.util.concurrent.TimeUnit;
  * Sapo-compatible TTL 65 setting.
  *
  * The rules are applied in the mangle POSTROUTING chain for IPv4 and IPv6.
- * Enabling requires both rules to exist; disabling requires both to be gone.
- * The preference is updated only after that verification succeeds.
+ * Exemptions before the mask keep mDNS and ICMPv6 (Neighbor Discovery needs
+ * Hop Limit 255) at their original values, so wired CarPlay keeps working.
+ * Enabling requires the mask and exemption rules to exist; disabling requires
+ * all of them to be gone.
  */
 public final class Ttl65 {
 
@@ -48,29 +50,57 @@ public final class Ttl65 {
         StringBuilder sh = new StringBuilder();
         sh.append("V4=0\n");
         sh.append("V6=0\n");
+        sh.append("M4=0\n");
+        sh.append("M6=0\n");
+        sh.append("I6=0\n");
         sh.append("for i in 1 2 3 4 5; do ");
         sh.append("iptables -t mangle -D POSTROUTING -j TTL --ttl-set 65 ");
         sh.append("2>/dev/null || break; done\n");
         sh.append("for i in 1 2 3 4 5; do ");
         sh.append("ip6tables -t mangle -D POSTROUTING -j HL --hl-set 65 ");
         sh.append("2>/dev/null || break; done\n");
+        sh.append("for i in 1 2 3 4 5; do ");
+        sh.append("iptables -t mangle -D POSTROUTING -p udp --dport 5353 -j RETURN ");
+        sh.append("2>/dev/null || break; done\n");
+        sh.append("for i in 1 2 3 4 5; do ");
+        sh.append("ip6tables -t mangle -D POSTROUTING -p ipv6-icmp -j RETURN ");
+        sh.append("2>/dev/null || break; done\n");
+        sh.append("for i in 1 2 3 4 5; do ");
+        sh.append("ip6tables -t mangle -D POSTROUTING -p udp --dport 5353 -j RETURN ");
+        sh.append("2>/dev/null || break; done\n");
 
         if (enable) {
             sh.append("iptables -t mangle -A POSTROUTING -j TTL --ttl-set 65 2>&1\n");
             sh.append("ip6tables -t mangle -A POSTROUTING -j HL --hl-set 65 2>&1\n");
+            sh.append("iptables -t mangle -I POSTROUTING 1 -p udp --dport 5353 -j RETURN 2>&1\n");
+            sh.append("ip6tables -t mangle -I POSTROUTING 1 -p ipv6-icmp -j RETURN 2>&1\n");
+            sh.append("ip6tables -t mangle -I POSTROUTING 1 -p udp --dport 5353 -j RETURN 2>&1\n");
         }
 
         sh.append("V4=$(iptables -t mangle -S POSTROUTING 2>/dev/null ");
         sh.append("| grep -c 'ttl-set 65')\n");
         sh.append("V6=$(ip6tables -t mangle -S POSTROUTING 2>/dev/null ");
         sh.append("| grep -c 'hl-set 65')\n");
+        sh.append("M4=$(iptables -t mangle -S POSTROUTING 2>/dev/null ");
+        sh.append("| grep -c -- '--dport 5353 -j RETURN')\n");
+        sh.append("M6=$(ip6tables -t mangle -S POSTROUTING 2>/dev/null ");
+        sh.append("| grep -c -- '--dport 5353 -j RETURN')\n");
+        sh.append("I6=$(ip6tables -t mangle -S POSTROUTING 2>/dev/null ");
+        sh.append("| grep -c 'ipv6-icmp -j RETURN')\n");
         sh.append("echo \"TTL_V4=$V4\"\n");
         sh.append("echo \"TTL_V6=$V6\"\n");
+        sh.append("echo \"TTL_M4=$M4\"\n");
+        sh.append("echo \"TTL_M6=$M6\"\n");
+        sh.append("echo \"TTL_I6=$I6\"\n");
         if (enable) {
-            sh.append("if [ \"${V4:-0}\" -gt 0 ] && [ \"${V6:-0}\" -gt 0 ]; ");
+            sh.append("if [ \"${V4:-0}\" -gt 0 ] && [ \"${V6:-0}\" -gt 0 ] ");
+            sh.append("&& [ \"${M4:-0}\" -gt 0 ] && [ \"${M6:-0}\" -gt 0 ] ");
+            sh.append("&& [ \"${I6:-0}\" -gt 0 ]; ");
             sh.append("then echo TTL_OK; else echo TTL_FAIL; fi\n");
         } else {
-            sh.append("if [ \"${V4:-0}\" -eq 0 ] && [ \"${V6:-0}\" -eq 0 ]; ");
+            sh.append("if [ \"${V4:-0}\" -eq 0 ] && [ \"${V6:-0}\" -eq 0 ] ");
+            sh.append("&& [ \"${M4:-0}\" -eq 0 ] && [ \"${M6:-0}\" -eq 0 ] ");
+            sh.append("&& [ \"${I6:-0}\" -eq 0 ]; ");
             sh.append("then echo TTL_OK; else echo TTL_FAIL; fi\n");
         }
         return sh.toString();
