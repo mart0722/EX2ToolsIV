@@ -178,6 +178,16 @@ public final class Prefs {
         get(c).edit().putBoolean("ttl_65_ativo", value).apply();
     }
 
+    /** Boot reapplies of TTL 65 that started but did not finish, in a row. */
+    public static int ttl65BootUnfinished(Context c) {
+        return get(c).getInt("ttl_65_boot_unfinished", 0);
+    }
+
+    /** Written synchronously: it must survive a crash or power loss right after. */
+    public static void setTtl65BootUnfinished(Context c, int value) {
+        get(c).edit().putInt("ttl_65_boot_unfinished", value).commit();
+    }
+
     /** Replaces the stock temperature slider with digits on the system bar and in Climate. */
     public static boolean hvacDigital(Context c) {
         return get(c).getBoolean("hvac_digital_temp", false);
