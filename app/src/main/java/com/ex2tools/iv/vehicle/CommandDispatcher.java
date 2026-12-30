@@ -50,6 +50,10 @@ public final class CommandDispatcher {
             return new Result(Status.REJECTED, message);
         }
 
+        public static Result sent(String message) {
+            return new Result(Status.SENT, message);
+        }
+
         public boolean ok() {
             return status == Status.APPLIED || status == Status.SENT
                     || status == Status.DRY_RUN;

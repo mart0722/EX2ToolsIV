@@ -288,15 +288,31 @@ public final class ClimateController {
     }
 
     public CommandDispatcher.Result setRecirc(boolean value) {
-        // 0x21401026 - Integer, поэтому пишем INT; bool-вариант только как fallback.
-        CommandDispatcher.Result last = submitIntAny(CarProps.HVAC_RECIRC_ON,
-                new int[]{0}, value ? 1 : 0);
-        if (!DRY_RUN && (last == null || !last.ok())) {
-            CommandDispatcher.Result alt = submitBoolAny(CarProps.HVAC_RECIRC_ON_AOSP,
-                    new int[]{117}, value);
-            if (alt != null) last = alt;
+        int raw = value ? 1 : 0;
+        // Вендорская адаптация CarPropertyManager всегда превращает запись
+        // HVAC_RECIRC_ON в 1 (NativeModule.convertFunctionValueToPropValue),
+        // поэтому «выключить» через обычный путь на деле включает рециркуляцию.
+        // Пишем сырое значение прямо в ICarProperty.
+        if (!DRY_RUN && gateway.writeRawInt(CarProps.HVAC_RECIRC_ON, 0, raw)) {
+            android.content.Context ctx = gateway.appContext();
+            if (ctx != null) {
+                com.ex2tools.iv.LogStore.add(ctx,
+                        "sent raw: climate.recirc area=0 value=" + raw);
+            }
+            return CommandDispatcher.Result.sent("sent raw: climate.recirc area=0 value=" + raw);
         }
-        return last;
+        // Fallback только для включения: адаптер в любом случае отправит 1.
+        if (value) {
+            CommandDispatcher.Result last = submitIntAny(CarProps.HVAC_RECIRC_ON,
+                    new int[]{0}, 1);
+            if (!DRY_RUN && (last == null || !last.ok())) {
+                CommandDispatcher.Result alt = submitBoolAny(CarProps.HVAC_RECIRC_ON_AOSP,
+                        new int[]{117}, true);
+                if (alt != null) last = alt;
+            }
+            return last;
+        }
+        return CommandDispatcher.Result.unavailable("recirc off failed (raw write)");
     }
 
     public CommandDispatcher.Result toggleRecirc() {

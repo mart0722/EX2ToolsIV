@@ -1849,4 +1849,9 @@
     <string name="info_build_label">Сборка</string>
     <string name="trip_chart_title">Пробег по дням, км</string>
     <string name="charge_chart_title">Добавлено по дням, кВт·ч</string>
+    <string name="sysui_conflict_title">Конфликт SystemUI-плагина</string>
+    <string name="sysui_conflict_source_sapo">Sapo Central / Ar Digital</string>
+    <string name="sysui_conflict_source_starui">Star UI</string>
+    <string name="sysui_conflict_source_other">чужой SystemUI-плагин</string>
+    <string name="sysui_conflict_message">В системе обнаружен чужой плагин SystemUI: %1$s.\n\nEX2ToolsIV не будет его заменять — иначе возможны конфликт панелей и перезагрузка ГУ на пробуждении.\n\nЧтобы использовать док-панель, дату, порядок иконок, иконки статус-бара или цифровую температуру EX2ToolsIV:\n1. Отключите «Ar Digital» в Sapo Central или панельные модификации в Star UI (другой мод панели).\n2. Перезагрузите ГУ.\n3. Включите нужную функцию в EX2ToolsIV заново.\n\nЛибо оставьте панель от Sapo / Star UI и не включайте эти функции EX2ToolsIV.</string>
 </resources>

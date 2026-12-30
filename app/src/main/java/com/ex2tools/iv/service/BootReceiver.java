@@ -19,6 +19,7 @@ public final class BootReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         String action = intent == null ? null : intent.getAction();
         LogStore.add(context, "boot receiver: " + action);
+        com.ex2tools.iv.plugin.SystemUiPluginInstaller.noteWake(context);
 
         boolean userUnlocked = isUserUnlocked(context);
         if (userUnlocked) StockLauncherCards.restoreOnStartup(context);
@@ -38,6 +39,7 @@ public final class BootReceiver extends BroadcastReceiver {
         com.ex2tools.iv.voice.SteeringKeysService.sync(context);
         DriveRegenWatchService.sync(context);
         com.ex2tools.iv.service.CabinClimateService.sync(context);
+        com.ex2tools.iv.sensor.CabinSensor.get(context).onWake("boot");
         com.ex2tools.iv.engine.EngineSoundService.sync(context);
         com.ex2tools.iv.webui.WebUiService.sync(context);
         ComfortRestoreService.startIfEnabled(context);
@@ -46,7 +48,6 @@ public final class BootReceiver extends BroadcastReceiver {
         com.ex2tools.iv.status.StatusDateSetting.sync(context);
         com.ex2tools.iv.status.StatusDockSetting.sync(context);
         com.ex2tools.iv.status.StatusOrderSetting.sync(context);
-        com.ex2tools.iv.plugin.SystemUiPluginInstaller.scheduleBootRetries(context);
         StatusIconService.sync(context);
         com.ex2tools.iv.journey.JourneyService.sync(context);
         ScreenshotButtonService.sync(context);

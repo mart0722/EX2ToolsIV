@@ -35,10 +35,8 @@ public final class AppSync {
             StatusDateSetting.sync(app);
             StatusDockSetting.sync(app);
             StatusOrderSetting.sync(app);
-            if (com.ex2tools.iv.plugin.SystemUiPluginInstaller.isNeeded(app)
-                    && !com.ex2tools.iv.plugin.SystemUiPluginInstaller.isPatched(app)) {
-                com.ex2tools.iv.plugin.SystemUiPluginInstaller.ensurePatchedAsync(app, "sync");
-            }
+            // Не переустанавливаем SystemUI-плагин и не убиваем SystemUI автоматически:
+            // это меняет PID и вызывает ребут ГУ через вендорский SystemUIHeartbeat.
             StatusIconService.sync(app);
             if (!Prefs.statusAny(app)) {
                 StatusIconService.cancelNotifications(app);

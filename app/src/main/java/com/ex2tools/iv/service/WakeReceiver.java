@@ -19,10 +19,13 @@ public final class WakeReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         long now = System.currentTimeMillis();
+        com.ex2tools.iv.plugin.SystemUiPluginInstaller.noteWake(context);
         if (now - lastWake < 1500L) return;
         lastWake = now;
 
         DriveRegenWatchService.sync(context);
+        CabinClimateService.sync(context);
+        com.ex2tools.iv.sensor.CabinSensor.get(context).onWake("boot_hu");
         ComfortRestoreService.startIfEnabled(context);
         WindowFollowService.startIfEnabled(context);
         if (Prefs.statusAny(context)) StatusIconService.refresh(context);

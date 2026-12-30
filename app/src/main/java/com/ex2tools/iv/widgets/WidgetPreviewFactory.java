@@ -106,6 +106,21 @@ public final class WidgetPreviewFactory {
                 disableInteraction(image);
                 return image;
             }
+            if (WidgetsCommon.SIZE_CLOCK.equals(key)) {
+                // RemoteViews.apply() инфлейтит TextClock в наш процесс; при
+                // включённых секундах он падает в NPE после detach. Строим
+                // превью часов через SafeClockView-оверлей.
+                String clockKey = layout == R.layout.widget_clock_large
+                        ? WidgetsCommon.SIZE_CLOCK_LARGE : WidgetsCommon.SIZE_CLOCK;
+                int[] size = overlaySize(c, clockKey);
+                int width = Math.max(1, size[0]);
+                int height = Math.max(1, size[1]);
+                View view = OverlayWidgetViews.create(c, clockKey, 1f, width, height);
+                OverlayWidgetViews.update(view, clockKey, width);
+                view.setLayoutParams(new FrameLayout.LayoutParams(width, height));
+                disableInteraction(view);
+                return view;
+            }
             RemoteViews remote = remoteFor(c, key, layout);
             if (remote != null) {
                 FrameLayout parent = new FrameLayout(c);

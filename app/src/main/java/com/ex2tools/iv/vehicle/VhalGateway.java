@@ -117,6 +117,40 @@ public final class VhalGateway {
         }
     }
 
+    /**
+     * Сырая INT-запись через ICarProperty в обход вендорской адаптации
+     * CarPropertyManager. Нужна для рециркуляции: адаптация NativeModule
+     * (convertFunctionValueToPropValue) для 354419976 возвращает 1 при любом
+     * значении, поэтому обычный setIntProperty(..., 0) включает рециркуляцию
+     * вместо выключения.
+     */
+    public boolean writeRawInt(int id, int area, int value) {
+        if (cpm == null) return false;
+        try {
+            java.lang.reflect.Field f = CarPropertyManager.class.getDeclaredField("mService");
+            f.setAccessible(true);
+            Object service = f.get(cpm);
+            if (service == null) return false;
+            Class<?> cpvClass = Class.forName("android.car.hardware.CarPropertyValue");
+            Object cpv = cpvClass.getConstructor(int.class, int.class, Object.class)
+                    .newInstance(id, area, Integer.valueOf(value));
+            Class<?> iface = Class.forName("android.car.hardware.property.ICarProperty");
+            java.lang.reflect.Method set = iface.getMethod("setProperty", cpvClass);
+            set.invoke(service, cpv);
+            return true;
+        } catch (Throwable t) {
+            Throwable cause = t;
+            if (t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null) {
+                cause = t.getCause();
+            }
+            if (appContext != null) {
+                LogStore.add(appContext, "VhalGateway raw write failed: 0x"
+                        + Integer.toHexString(id) + "=" + value + ": " + cause);
+            }
+            return false;
+        }
+    }
+
     public int readInt(int id, int area) {
         try {
             return cpm == null ? Integer.MIN_VALUE : cpm.getIntProperty(id, area);

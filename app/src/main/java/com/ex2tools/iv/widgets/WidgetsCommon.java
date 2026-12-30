@@ -551,6 +551,11 @@ public final class WidgetsCommon {
     }
 
     public static void setRecirc(Context c, boolean value) {
+        // «Полностью выключить» в «Гибком» сильнее ручной кнопки/виджета.
+        if (value && Prefs.climateEnabled(c)
+                && com.ex2tools.iv.climate.Thermostat.isRecircForcedOff(c)) {
+            value = false;
+        }
         pendingRecirc = value;
         pendingRecircAt = android.os.SystemClock.elapsedRealtime();
         com.ex2tools.iv.climate.Thermostat.onManualOverride(c, "recirc");

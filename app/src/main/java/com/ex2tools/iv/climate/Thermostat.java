@@ -41,6 +41,8 @@ public final class Thermostat {
     private static final long MANUAL_CHECK_AFTER_MS = 20_000L;
     private static final long FRESH_FOR_MS = 120_000L;
     private static final long MANUAL_HOLD_MS = 10 * 60_000L;
+    /** Как часто перепроверять/повторять принудительное выключение рециркуляции. */
+    private static final long RECIRC_RETRY_MS = 10_000L;
     private static final float MAX_JUMP_C = 2.0f;
     private static final float CONFIRM_JUMP_C = 1.0f;
     private static final float EMA_ALPHA = 0.5f;
@@ -335,12 +337,36 @@ public final class Thermostat {
      */
     public static synchronized void onSettingsChanged(Context c) {
         if (!enabled || !Prefs.climateEnabled(c)) return;
+        if (isRecircForcedOff(c)) {
+            // Настройку могли переключить, когда VHAL уже считал рециркуляцию
+            // выключенной (из-за старого бага адаптера она была включена):
+            // сбрасываем кэш и отправляем OFF сразу, даже без свежего датчика.
+            recircOverride = false;
+            lastRecirc = null;
+            lastRecircAt = 0L;
+            if (!hasFreshCabin()) {
+                forceRecircOff(c);
+                return;
+            }
+        }
         if (!hasFreshCabin()) return;
         resetTimers();
         evaluate(c, Prefs.climateTarget(c), false);
     }
 
-    private static boolean isRecircForcedOff(Context c) {
+    private static void forceRecircOff(Context c) {
+        CommandDispatcher.Result result = ClimateController.get().setRecirc(false);
+        lastRecircAt = System.currentTimeMillis();
+        if (result == null || result.ok()) {
+            lastRecirc = false;
+            LogStore.add(c, "climate: recirc off (force)");
+        } else {
+            LogStore.add(c, "climate: recirc off failed: "
+                    + (result == null ? "null" : result.message));
+        }
+    }
+
+    public static boolean isRecircForcedOff(Context c) {
         if (c == null) return false;
         return Prefs.climateMode(c) == 1 && Prefs.climateRecircMode(c) == 2;
     }
@@ -362,19 +388,22 @@ public final class Thermostat {
                 LogStore.add(c, "climate: manual AC " + actual + ", AC control paused");
             }
         }
-        boolean recircForceOff = isRecircForcedOff(c);
-        if (recircForceOff) recircOverride = false;
-        if (lastRecirc != null && lastRecircAt > 0 && now - lastRecircAt > 5000L) {
-            Boolean actual = com.ex2tools.iv.widgets.WidgetsCommon.readRecirc();
-            if (recircForceOff) {
+        if (isRecircForcedOff(c)) {
+            recircOverride = false;
+            // Принудительное выключение действует в любом режиме/фазе:
+            // если штатный климат или виджет всё же включили рециркуляцию,
+            // сбрасываем кэш и повторяем OFF (не чаще RECIRC_RETRY_MS).
+            if (now - lastRecircAt > RECIRC_RETRY_MS) {
+                Boolean actual = com.ex2tools.iv.widgets.WidgetsCommon.readRecirc();
                 if (Boolean.TRUE.equals(actual)) {
-                    // Кто-то (штатный климат/виджет) включил рециркуляцию —
-                    // сбрасываем кэш, чтобы evaluate сразу отправил OFF.
                     lastRecirc = null;
                     lastRecircAt = 0L;
                     LogStore.add(c, "climate: recirc force off (was on)");
                 }
-            } else if (!recircOverride && actual != null && actual != lastRecirc) {
+            }
+        } else if (lastRecirc != null && lastRecircAt > 0 && now - lastRecircAt > 5000L) {
+            Boolean actual = com.ex2tools.iv.widgets.WidgetsCommon.readRecirc();
+            if (!recircOverride && actual != null && actual != lastRecirc) {
                 recircOverride = true;
                 LogStore.add(c, "climate: manual recirc " + actual + ", recirc control paused");
             }
@@ -705,11 +734,16 @@ public final class Thermostat {
         }
         if (!recircOverride && (force || lastRecirc == null || recirc != lastRecirc)
                 && (force || now - lastRecircAt >= MODE_MIN_MS)) {
-            controller.setRecirc(recirc);
-            lastRecirc = recirc;
+            CommandDispatcher.Result result = controller.setRecirc(recirc);
             lastRecircAt = now;
-            LogStore.add(c, "climate: recirc " + (recirc ? "on" : "off"));
-            sent = true;
+            if (result == null || result.ok()) {
+                lastRecirc = recirc;
+                LogStore.add(c, "climate: recirc " + (recirc ? "on" : "off"));
+                sent = true;
+            } else {
+                LogStore.add(c, "climate: recirc write failed: "
+                        + (result == null ? "null" : result.message));
+            }
         }
         if (sent) Prefs.setClimateActionAt(c, now);
         lastLevel = level;

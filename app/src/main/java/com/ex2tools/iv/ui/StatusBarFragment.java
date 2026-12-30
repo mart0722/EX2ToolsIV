@@ -29,6 +29,7 @@ import com.ex2tools.iv.LogStore;
 import com.ex2tools.iv.Prefs;
 import com.ex2tools.iv.R;
 import com.ex2tools.iv.car.HvacDigitalPatch;
+import com.ex2tools.iv.plugin.PluginState;
 import com.ex2tools.iv.plugin.SystemUiPluginInstaller;
 import com.ex2tools.iv.status.StatusDateSetting;
 import com.ex2tools.iv.status.StatusDockSetting;
@@ -79,6 +80,8 @@ public final class StatusBarFragment extends Fragment {
     private Dialog dateProgress;
     private boolean dateBusy;
     private boolean binding;
+    private boolean conflictDialogShowing;
+    private boolean conflictNoticeShown;
 
     private final Handler previewHandler = new Handler(Looper.getMainLooper());
     private final Runnable previewTick = new Runnable() {
@@ -165,6 +168,12 @@ public final class StatusBarFragment extends Fragment {
         bind(rowTemp, "status_temp_ext_enabled", "temp");
         rowDate.setOnCheckedChangeListener((button, checked) -> {
             if (binding || dateBusy) return;
+            if (checked && blockIfForeign()) {
+                binding = true;
+                rowDate.setChecked(false);
+                binding = false;
+                return;
+            }
             beginDateToggle(checked);
         });
         bind(rowWifi, "status_wifi_enabled", "wifi");
@@ -190,6 +199,12 @@ public final class StatusBarFragment extends Fragment {
         bind(rowSplit, "status_split_enabled", "split");
         rowUsb.setOnCheckedChangeListener((button, checked) -> {
             if (binding) return;
+            if (checked && blockIfForeign()) {
+                binding = true;
+                rowUsb.setChecked(false);
+                binding = false;
+                return;
+            }
             Context ctx = requireContext();
             Prefs.setHideUsbIcon(ctx, checked);
             StatusIconService.sync(ctx);
@@ -205,6 +220,12 @@ public final class StatusBarFragment extends Fragment {
         switchDockEnabled.setChecked(Prefs.statusDockEnabled(c));
         switchDockEnabled.setOnCheckedChangeListener((b, checked) -> {
             if (binding) return;
+            if (checked && blockIfForeign()) {
+                binding = true;
+                switchDockEnabled.setChecked(false);
+                binding = false;
+                return;
+            }
             Context ctx = requireContext();
             Prefs.setStatusDockEnabled(ctx, checked);
             StatusDockSetting.sync(ctx);
@@ -225,6 +246,10 @@ public final class StatusBarFragment extends Fragment {
                 dockSlotsLabel.setText(getString(R.string.dock_slots_label, progress + 4));
                 if (!fromUser) return;
                 Context ctx = requireContext();
+                if (blockIfForeign()) {
+                    updateDockUi(ctx);
+                    return;
+                }
                 Prefs.setStatusDockSlots(ctx, progress + 4);
                 StatusDockSetting.sync(ctx);
                 if (!SystemUiPluginInstaller.isPatched(ctx)) {
@@ -246,6 +271,10 @@ public final class StatusBarFragment extends Fragment {
                 dockAlphaLabel.setText(getString(R.string.dock_alpha_label, progress));
                 if (!fromUser) return;
                 Context ctx = requireContext();
+                if (blockIfForeign()) {
+                    updateDockUi(ctx);
+                    return;
+                }
                 Prefs.setStatusBarAlpha(ctx, progress);
                 StatusDockSetting.sync(ctx);
                 if (!SystemUiPluginInstaller.isPatched(ctx)) {
@@ -270,6 +299,7 @@ public final class StatusBarFragment extends Fragment {
                 binding = true;
                 switchHvacDigital.setChecked(false);
                 binding = false;
+                if (blockIfForeign()) return;
                 Dialog confirm = FlymeDialog.showConfirm(c,
                         getString(R.string.hvac_digital_confirm_title),
                         getString(R.string.hvac_digital_confirm_message),
@@ -313,11 +343,44 @@ public final class StatusBarFragment extends Fragment {
         view.post(() -> applyColumns(columns.getWidth()));
         updateFromPrefs();
         updatePreviews();
+        view.post(() -> {
+            if (!isAdded() || !isVisible() || conflictNoticeShown) return;
+            PluginState state = PluginState.detect(requireContext());
+            if (state.isForeign()) {
+                conflictNoticeShown = true;
+                showPluginConflictDialog(state);
+            }
+        });
+    }
+
+    private boolean blockIfForeign() {
+        if (!isAdded()) return true;
+        PluginState state = PluginState.detect(requireContext());
+        if (!state.isForeign()) return false;
+        showPluginConflictDialog(state);
+        return true;
+    }
+
+    private void showPluginConflictDialog(PluginState state) {
+        if (!isAdded() || state == null || !state.isForeign() || conflictDialogShowing) return;
+        conflictDialogShowing = true;
+        Context ctx = requireContext();
+        LogStore.add(ctx, "sysui plugin: conflict dialog " + state.kind()
+                + " (" + state.describe(ctx) + "): " + state.detail());
+        FlymeDialog.showMessage(ctx, getString(R.string.sysui_conflict_title),
+                state.conflictMessage(ctx), getString(R.string.ok),
+                () -> conflictDialogShowing = false);
     }
 
     private void bind(StatusPreviewRow row, String prefKey, String orderKey) {
         row.setOnCheckedChangeListener((button, checked) -> {
             if (binding) return;
+            if (checked && blockIfForeign()) {
+                binding = true;
+                row.setChecked(false);
+                binding = false;
+                return;
+            }
             Context c = requireContext();
             LogStore.add(c, "status toggle " + orderKey + "=" + checked);
             Prefs.setStatus(c, prefKey, checked);
@@ -642,6 +705,7 @@ public final class StatusBarFragment extends Fragment {
     }
 
     private void moveOrder(Context c, int from, int to, Runnable render) {
+        if (blockIfForeign()) return;
         List<String> order = new ArrayList<>(Prefs.statusOrder(c));
         if (from < 0 || to < 0 || from >= order.size() || to >= order.size()) return;
         Collections.swap(order, from, to);

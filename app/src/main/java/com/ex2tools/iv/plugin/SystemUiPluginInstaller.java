@@ -8,6 +8,8 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.core.content.ContextCompat;
 
@@ -42,7 +44,27 @@ public final class SystemUiPluginInstaller {
             "/system/app/GeelyAutoSystemUIPlugin/GeelyAutoSystemUIPlugin.apk";
     private static final int MATCH_FACTORY_ONLY = 0x00200000;
     private static final AtomicBoolean BUSY = new AtomicBoolean(false);
-    private static final AtomicBoolean BOOT_RETRYING = new AtomicBoolean(false);
+    private static final long SAFE_RESTART_DELAY_MS = 45_000L;
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final AtomicBoolean RESTART_PENDING = new AtomicBoolean(false);
+    private static volatile Context pendingRestartContext;
+    private static volatile String pendingRestartReason = "";
+    private static final Runnable RESTART_RUNNABLE = new Runnable() {
+        @Override
+        public void run() {
+            RESTART_PENDING.set(false);
+            Context app = pendingRestartContext;
+            String reason = pendingRestartReason;
+            if (app == null) return;
+            PluginState state = PluginState.detect(app);
+            if (state.isForeign()) {
+                LogStore.add(app, "sysui restart skipped (foreign): " + state.describe(app));
+                return;
+            }
+            restartSystemUi(app);
+            LogStore.add(app, "sysui plugin: systemui restarted (" + reason + ")");
+        }
+    };
     private static volatile String lastMessage = "";
 
     private SystemUiPluginInstaller() {
@@ -99,11 +121,17 @@ public final class SystemUiPluginInstaller {
         }
     }
 
-    /** Установлен ли наш runtime-патч актуальной ревизии. */
+    /** Запомнить момент пробуждения/загрузки, чтобы не трогать SystemUI в окне SystemUIHeartbeat. */
+    public static void noteWake(Context c) {
+        try {
+            Prefs.setSysuiWakeAt(c.getApplicationContext(), System.currentTimeMillis());
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Установлен ли наш runtime-патч актуальной ревизии (без чужого bind/плагина). */
     public static boolean isPatched(Context c) {
-        if (!hasUpdatedFlag(c)) return false;
-        String rev = markerRevision(c);
-        return String.valueOf(SystemUiPluginPatcher.PATCH_REV).equals(rev);
+        return PluginState.detect(c).kind() == PluginState.Kind.OWN_OK;
     }
 
     /** Установлено ли любое наше runtime-обновление (маркер есть). */
@@ -146,9 +174,20 @@ public final class SystemUiPluginInstaller {
 
     /** Синхронно патчит factory APK и ставит его update'ом. Только фоновый поток. */
     public static boolean ensurePatched(Context c, String reason) {
-        if (isPatched(c)) {
+        PluginState state = PluginState.detect(c);
+        if (state.isForeign()) {
+            lastMessage = "foreign plugin: " + state.describe(c) + " (" + state.detail() + ")";
+            LogStore.add(c, "sysui plugin: refuse (" + reason + "): " + lastMessage);
+            return false;
+        }
+        if (state.kind() == PluginState.Kind.OWN_OK) {
             lastMessage = "already patched";
             return true;
+        }
+        if (!state.needsInstall()) {
+            lastMessage = "plugin state: " + state.kind() + " (" + state.detail() + ")";
+            LogStore.add(c, "sysui plugin: cannot patch (" + reason + "): " + lastMessage);
+            return false;
         }
         if (!BUSY.compareAndSet(false, true)) {
             lastMessage = "busy";
@@ -227,9 +266,9 @@ public final class SystemUiPluginInstaller {
                 lastMessage = "patched plugin verification failed (rev=" + rev + ")";
                 return false;
             }
-            restartSystemUi(c);
             lastMessage = "patched ok (" + version + ")";
             LogStore.add(c, "sysui plugin: " + lastMessage);
+            scheduleSystemUiRestart(c, reason);
             return true;
         } catch (Throwable t) {
             lastMessage = t.getMessage() == null ? t.toString() : t.getMessage();
@@ -245,11 +284,45 @@ public final class SystemUiPluginInstaller {
     }
 
     public static boolean restore(Context c) {
+        PluginState state = PluginState.detect(c);
+        if (state.isForeign()) {
+            lastMessage = "foreign plugin left intact";
+            LogStore.add(c, "sysui plugin: restore skipped, foreign plugin (" + state.describe(c) + ")");
+            return true;
+        }
         if (!hasRuntimePatch(c)) return true;
         boolean ok = uninstallUpdate(c);
-        if (ok) restartSystemUi(c);
+        if (ok) scheduleSystemUiRestart(c, "restore");
         lastMessage = ok ? "restored" : "restore failed";
         return ok;
+    }
+
+    /**
+     * Перезапуск SystemUI только вне первого окна после пробуждения: вендорский
+     * SystemUIHeartbeat ребутит ГУ, если PID SystemUI изменился, пока он бодрствует.
+     */
+    private static void scheduleSystemUiRestart(Context c, String reason) {
+        Context app = c.getApplicationContext();
+        long wakeAt = Prefs.sysuiWakeAt(app);
+        long sinceWake = wakeAt <= 0 ? Long.MAX_VALUE : System.currentTimeMillis() - wakeAt;
+        long delay = SAFE_RESTART_DELAY_MS - sinceWake;
+        if (delay <= 0) {
+            synchronized (SystemUiPluginInstaller.class) {
+                MAIN.removeCallbacks(RESTART_RUNNABLE);
+                RESTART_PENDING.set(false);
+            }
+            restartSystemUi(app);
+            LogStore.add(app, "sysui plugin: systemui restarted (" + reason + ")");
+            return;
+        }
+        synchronized (SystemUiPluginInstaller.class) {
+            pendingRestartContext = app;
+            pendingRestartReason = reason == null ? "" : reason;
+            MAIN.removeCallbacks(RESTART_RUNNABLE);
+            RESTART_PENDING.set(true);
+            MAIN.postDelayed(RESTART_RUNNABLE, delay);
+        }
+        LogStore.add(app, "sysui plugin: systemui restart deferred " + delay + "ms (" + reason + ")");
     }
 
     /**
@@ -387,28 +460,9 @@ public final class SystemUiPluginInstaller {
         }
     }
 
-    /** Boot: если дата/док включены, но runtime-обновление пропало (OTA/сброс) — повторить. */
-    public static void scheduleBootRetries(Context context) {
-        if (!isNeeded(context) || isPatched(context)) return;
-        if (!BOOT_RETRYING.compareAndSet(false, true)) return;
-        final Context app = context.getApplicationContext();
-        new Thread(() -> {
-            long[] delays = {15000L, 30000L, 60000L, 120000L};
-            long waited = 0L;
-            try {
-                for (long delay : delays) {
-                    long sleep = delay - waited;
-                    if (sleep > 0) Thread.sleep(sleep);
-                    waited = delay;
-                    if (!isNeeded(app)) return;
-                    if (isPatched(app)) return;
-                    if (ensurePatched(app, "boot")) return;
-                }
-                LogStore.add(app, "sysui plugin boot: gave up, last=" + lastMessage);
-            } catch (InterruptedException ignored) {
-            } finally {
-                BOOT_RETRYING.set(false);
-            }
-        }, "ex2-sysui-boot").start();
-    }
+    /**
+     * Автоматические boot-retry отключены: переустановка плагина и kill SystemUI
+     * на пробуждении вызывают ребут ГУ через вендорский SystemUIHeartbeat.
+     * Плагин применяется только по явному действию пользователя в настройках.
+     */
 }

@@ -1859,6 +1859,15 @@ public final class Prefs {
         return sb.toString();
     }
 
+    /** Время последнего пробуждения ГУ (BOOT_HU/загрузка), мс. */
+    public static long sysuiWakeAt(Context c) {
+        return get(c).getLong("sysui_wake_at", 0L);
+    }
+
+    public static void setSysuiWakeAt(Context c, long value) {
+        get(c).edit().putLong("sysui_wake_at", value).apply();
+    }
+
     public static String toJson(Object... pairs) {
         JSONObject o = new JSONObject();
         try {
