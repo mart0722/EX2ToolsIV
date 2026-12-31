@@ -133,7 +133,7 @@ public final class VoiceCommands {
         if (close != null) return close;
         Result window = window(c, t);
         if (window != null) return window;
-        Result trunk = trunk(t);
+        Result trunk = trunk(c, t);
         if (trunk != null) return trunk;
         Result temp = temperature(c, t);
         if (temp != null) return temp;
@@ -375,9 +375,25 @@ public final class VoiceCommands {
         return new int[]{WidgetsCommon.WINDOW_FRONT_LEFT};
     }
 
-    private static Result trunk(String t) {
+    private static Result trunk(Context c, String t) {
         if (!VoiceText.has(t, "багажник", "багаж", "капот")) return null;
-        return ok("Багажник не поддерживается");
+        if (!VoiceText.has(t, "капот")) return ok("Багажник не поддерживается");
+        if (VoiceText.has(t, "закрой", "закрыть")) return no("Капот можно только открыть");
+        if (c.checkCallingOrSelfPermission("android.car.permission.CONTROL_CAR_DOORS")
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return no("Нет разрешения на открытие капота");
+        }
+        com.ex2tools.iv.body.BodyController.DoorMoveResult result =
+                com.ex2tools.iv.body.BodyController.get()
+                        .requestParkedDoorMove(c, com.ex2tools.iv.home.HomeTiles.DOOR_AREA_HOOD, true);
+        switch (result) {
+            case SENT:
+                return ok("Открываю капот");
+            case NOT_PARKED:
+                return no("Капот можно открыть только в режиме P");
+            default:
+                return no("Капот недоступен");
+        }
     }
 
     private static Result temperature(Context c, String t) {

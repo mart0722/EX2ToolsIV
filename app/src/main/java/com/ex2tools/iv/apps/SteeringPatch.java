@@ -41,6 +41,7 @@ public final class SteeringPatch {
             "GeelyAutoKeyServer-26052410-62b94ffa-climate.apk";
     private static final String PATCH_HASH =
             "CE2261A1EB5EFD2829FFF337332DA148240C1DAF73868D78CF18982052B7AFA4";
+    private static volatile String lastFailure;
 
     private static final String BACKUP_PREFIX = "GeelyAutoKeyServer-original-";
     private static final String FORCED_BACKUP_NAME =
@@ -135,8 +136,11 @@ public final class SteeringPatch {
             replacement = File.createTempFile("keyserver-patch-", ".apk", context.getCacheDir());
             temporary = true;
             copyAsset(context, PATCH_ASSET, replacement);
-            if (!PATCH_HASH.equalsIgnoreCase(sha256(replacement))) {
-                throw new IOException("Unexpected replacement APK checksum");
+            String patchHash = sha256(replacement);
+            if (!PATCH_HASH.equalsIgnoreCase(patchHash)) {
+                throw new IOException("Unexpected replacement APK checksum: got "
+                        + patchHash + " expected " + PATCH_HASH
+                        + " installed " + currentHash);
             }
         } else {
             if (!patchedNow) throw new IOException("Unexpected installed keyserver APK");
@@ -154,7 +158,9 @@ public final class SteeringPatch {
             boolean knownSigner = validSigner(info.signer) && validSigner(info.installedSigner)
                     && info.signer.equals(info.installedSigner);
             if (!PACKAGE.equals(info.packageName) || !knownSigner) {
-                throw new IOException("Unexpected keyserver package or certificate");
+                throw new IOException("Unexpected keyserver package or certificate: pkg="
+                        + info.packageName + " signer=" + info.signer
+                        + " installedSigner=" + info.installedSigner);
             }
 
             Installed current = findInstalled(context);
@@ -170,6 +176,60 @@ public final class SteeringPatch {
         } finally {
             if (temporary) replacement.delete();
         }
+    }
+
+    public static void rememberFailure(String reason) {
+        lastFailure = reason;
+    }
+
+    public static String takeFailure() {
+        String reason = lastFailure;
+        lastFailure = null;
+        return reason;
+    }
+
+    public static String describeFailure(Context context, Throwable error) {
+        String raw = error == null ? "" : error.getMessage();
+        if (raw == null || raw.isEmpty()) {
+            raw = error == null ? "" : error.toString();
+        }
+        if (raw.startsWith("Unexpected replacement APK checksum")) {
+            return context.getString(R.string.steering_patch_fail_checksum, raw);
+        }
+        if (raw.startsWith("Unexpected keyserver package or certificate")) {
+            return context.getString(R.string.steering_patch_fail_signer, raw);
+        }
+        if ("Keyserver install already pending".equals(raw)) {
+            return context.getString(R.string.steering_patch_fail_pending);
+        }
+        if ("Keyserver APK unavailable".equals(raw)) {
+            return context.getString(R.string.steering_patch_service_missing);
+        }
+        if ("Keyserver is already patched".equals(raw)) {
+            return context.getString(R.string.steering_patch_fail_already);
+        }
+        if ("Patch APK is not bundled".equals(raw)) {
+            return context.getString(R.string.steering_patch_missing_asset);
+        }
+        if ("Forced original keyserver backup is missing".equals(raw)) {
+            return context.getString(R.string.steering_patch_missing_backup);
+        }
+        if ("Unexpected installed keyserver APK".equals(raw)) {
+            return context.getString(R.string.steering_patch_fail_not_patched);
+        }
+        if ("The keyserver APK changed while preparing installation".equals(raw)) {
+            return context.getString(R.string.steering_patch_fail_changed);
+        }
+        if ("Forced original APK backup could not be verified".equals(raw)) {
+            return context.getString(R.string.steering_patch_fail_backup);
+        }
+        return context.getString(R.string.steering_patch_fail_generic, raw);
+    }
+
+    public static String describeInstallFailure(Context context, int status, String message) {
+        String detail = message == null || message.isEmpty()
+                ? ("status " + status) : message;
+        return context.getString(R.string.steering_patch_fail_installer, status, detail);
     }
 
     private static File legacyOriginalBackup(Context context, Installed installed,

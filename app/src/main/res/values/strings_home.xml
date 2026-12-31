@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_label">Рабочий стол</string>
+
+    <string name="home_tile_heat_wheel">Руль</string>
+    <string name="home_tile_heat_windshield">Лобовое</string>
+    <string name="home_tile_heat_rear">Заднее стекло</string>
+    <string name="home_tile_seat_driver">Сиденье водителя</string>
+    <string name="home_tile_seat_passenger">Сиденье пассажира</string>
+    <string name="home_tile_drive_eco">Эко</string>
+    <string name="home_tile_drive_comfort">Комфорт</string>
+    <string name="home_tile_drive_sport">Спорт</string>
+    <string name="home_tile_regen_weak">Слабая</string>
+    <string name="home_tile_regen_medium">Средняя</string>
+    <string name="home_tile_regen_strong">Сильная</string>
+    <string name="home_tile_vent_face">Лицо</string>
+    <string name="home_tile_vent_floor">Ноги</string>
+    <string name="home_tile_vent_face_floor">Лицо и ноги</string>
+    <string name="home_tile_vent_windshield">Стекло</string>
+    <string name="home_tile_vent_floor_windshield">Ноги и стекло</string>
+    <string name="home_tile_recirc">Рециркуляция</string>
+    <string name="home_tile_ac">Кондиционер</string>
+    <string name="home_tile_hood">Открыть капот</string>
+    <string name="home_tile_trunk">Багажник (тест)</string>
+    <string name="home_tile_wipers">Дворники сервис</string>
+    <string name="home_tile_power_off">Питание</string>
+    <string name="home_tile_menu">Меню</string>
+    <string name="home_tile_lock_screen">Блокировка</string>
+
+    <string name="home_group_wheel_glass">Руль и стёкла</string>
+    <string name="home_group_seats">Сиденья</string>
+    <string name="home_group_direction">Направление потока</string>
+    <string name="home_group_air">Воздух</string>
+    <string name="home_section_system">Система</string>
+    <string name="home_stat_temp">Температура CPU</string>
+    <string name="home_stat_cpu">Загрузка CPU</string>
+    <string name="home_stat_ram">Память</string>
+    <string name="home_stat_storage">Накопитель</string>
+    <string name="home_stat_aux">Бортсеть 12 В</string>
+    <string name="home_stat_uptime">Работает</string>
+    <string name="home_music_like_unsupported">Яндекс Музыка не принимает лайк через медиасессию</string>
+    <string name="home_section_body_hood">Кузов</string>
+    <string name="home_section_heat">Обогревы</string>
+    <string name="home_section_drive">Режим езды</string>
+    <string name="home_section_quick">Быстрый доступ</string>
+    <string name="home_section_regen">Рекуперация</string>
+    <string name="home_section_vent">Обдув</string>
+    <string name="home_section_body">Кузов</string>
+
+    <string name="home_music_idle">Ничего не играет</string>
+    <string name="home_music_open">Откройте Яндекс Музыку</string>
+    <string name="home_music_no_access">Нет доступа к медиасессиям</string>
+    <string name="home_nav_placeholder">Навигатор</string>
+    <string name="home_nav_loading">Запуск навигатора…</string>
+    <string name="home_nav_tap_to_start">Нажмите, чтобы запустить навигатор</string>
+    <string name="home_nav_expand">Развернуть навигатор на весь экран</string>
+    <string name="home_nav_expanded">Навигатор на весь экран. «Домой» — снова в окошко.</string>
+    <string name="home_nav_expand_drag">Кнопку можно перетаскивать</string>
+    <string name="home_battery_title">Батарея</string>
+    <string name="home_battery_range">%1$d км</string>
+    <string name="home_battery_soc">%1$d%%</string>
+    <string name="home_battery_aux">12 В: %1$.1f</string>
+    <string name="home_battery_unknown">—</string>
+
+    <string name="home_picker_title">Выберите кнопку</string>
+    <!-- Удержание 7 с на главном экране открывает этот диалог. -->
+    <string name="home_picker_reset">Сбросить набор по умолчанию</string>
+    <string name="home_confirm_hood">Открыть капот? Машина должна стоять в P.</string>
+    <string name="home_confirm_trunk">Открыть багажник? Машина должна стоять в P.</string>
+    <string name="home_confirm_yes">Да</string>
+    <string name="home_confirm_no">Отмена</string>
+    <string name="home_toast_park_only">Доступно только в P на стоянке</string>
+    <string name="home_toast_unavailable">Команда недоступна на этой машине</string>
+    <string name="home_toast_sent">Команда отправлена</string>
+    <string name="home_toast_open_failed">Не удалось открыть</string>
+</resources>

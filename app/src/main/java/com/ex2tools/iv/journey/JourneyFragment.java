@@ -418,7 +418,10 @@ public final class JourneyFragment extends Fragment implements com.ex2tools.iv.u
                     break;
                 }
             }
-            String text = tripsAll.length() == 0 ? getString(R.string.journey_no_trips)
+            String text = tripsAll.length() == 0
+                    ? getString(TripStore.record(c)
+                    ? R.string.journey_no_trips_recording
+                    : R.string.journey_no_trips)
                     : anyInMonth ? getString(R.string.journey_no_trips_filter)
                     : getString(R.string.journey_no_trips_month);
             tripList.addView(emptyView(c, text));

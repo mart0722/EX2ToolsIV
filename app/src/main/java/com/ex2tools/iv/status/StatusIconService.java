@@ -127,18 +127,28 @@ public final class StatusIconService extends Service {
     private final Runnable wifiAfterIgnition = () -> WifiAutoBoot.applyOnIgnition(this);
     private CarPropertyManager wifiIgnitionManager;
     private boolean ignitionWasOff;
-    private final CarPropertyManager.CarPropertyEventCallback wifiIgnitionCallback =
-            new CarPropertyManager.CarPropertyEventCallback() {
-                @Override
-                public void onChangeEvent(CarPropertyValue value) {
-                    Boolean powered = Telemetry.decodeIgnitionOn(value);
-                    if (powered != null) handler.post(() -> onWifiIgnitionChanged(powered));
-                }
+    private Object wifiIgnitionCallback;
 
-                @Override
-                public void onErrorEvent(int propertyId, int area) {
-                }
-            };
+    private CarPropertyManager.CarPropertyEventCallback wifiIgnitionCallback() {
+        Object local = wifiIgnitionCallback;
+        if (local instanceof CarPropertyManager.CarPropertyEventCallback) {
+            return (CarPropertyManager.CarPropertyEventCallback) local;
+        }
+        CarPropertyManager.CarPropertyEventCallback created =
+                new CarPropertyManager.CarPropertyEventCallback() {
+                    @Override
+                    public void onChangeEvent(CarPropertyValue value) {
+                        Boolean powered = Telemetry.decodeIgnitionOn(value);
+                        if (powered != null) handler.post(() -> onWifiIgnitionChanged(powered));
+                    }
+
+                    @Override
+                    public void onErrorEvent(int propertyId, int area) {
+                    }
+                };
+        wifiIgnitionCallback = created;
+        return created;
+    }
     private final BroadcastReceiver wifiWakeReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -224,11 +234,11 @@ public final class StatusIconService extends Service {
 
     // Батарея обновляется по событию SOC, а не только по таймеру: иначе цифра
     // отстаёт от системной на один процент до трёх секунд.
-    private VehicleState state;
+    private Object state;
     private boolean socSubscribed;
     private long lastBatteryPost;
     private boolean batteryScheduled;
-    private final VehicleState.Listener socListener = () -> handler.post(this::onSocChanged);
+    private Object socListener;
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -272,11 +282,15 @@ public final class StatusIconService extends Service {
     }
 
     public static void sync(Context c) {
-        if (Prefs.statusAny(c) || Prefs.hideUsbIcon(c)) {
-            start(c, true);
-        } else {
-            stop(c);
-            cancelNotifications(c);
+        try {
+            if (Prefs.statusAny(c) || Prefs.hideUsbIcon(c)) {
+                start(c, true);
+            } else {
+                stop(c);
+                cancelNotifications(c);
+            }
+        } catch (Throwable t) {
+            LogStore.add(c, "status icons sync failed: " + t);
         }
     }
 
@@ -353,10 +367,14 @@ public final class StatusIconService extends Service {
     private void startSocWatch() {
         if (socSubscribed || !Prefs.statusBattery(this)) return;
         try {
-            state = VehicleState.get();
-            if (!state.ensure(this)) return;
-            state.subscribe(CarProps.SOC, new int[]{0});
-            state.addListener(socListener);
+            VehicleState vehicle = VehicleState.get();
+            state = vehicle;
+            if (!vehicle.ensure(this)) return;
+            if (socListener == null) {
+                socListener = (VehicleState.Listener) () -> handler.post(this::onSocChanged);
+            }
+            vehicle.subscribe(CarProps.SOC, new int[]{0});
+            vehicle.addListener((VehicleState.Listener) socListener);
             socSubscribed = true;
             LogStore.add(this, "status: battery follows SOC events");
         } catch (Throwable t) {
@@ -367,8 +385,9 @@ public final class StatusIconService extends Service {
     private void stopSocWatch() {
         if (!socSubscribed) return;
         try {
-            state.removeListener(socListener);
-            state.unsubscribe(CarProps.SOC, new int[]{0});
+            VehicleState vehicle = (VehicleState) state;
+            vehicle.removeListener((VehicleState.Listener) socListener);
+            vehicle.unsubscribe(CarProps.SOC, new int[]{0});
         } catch (Throwable ignored) {
         }
         socSubscribed = false;
@@ -407,6 +426,7 @@ public final class StatusIconService extends Service {
         scheduleBrightnessRefresh();
         startSocWatch();
         syncWifiIgnitionWatch();
+        WifiAutoBoot.sync(this);
         handler.removeCallbacks(tick);
         handler.postDelayed(tick, repost ? 300L : 0L);
         return START_STICKY;
@@ -423,7 +443,7 @@ public final class StatusIconService extends Service {
             if (!gateway.ensure(this)) return;
             CarPropertyManager manager = gateway.cpm();
             ignitionWasOff = Boolean.FALSE.equals(Telemetry.ignitionOn());
-            if (manager.registerCallback(wifiIgnitionCallback, CarProps.IGNITION_STATE_VENDOR, 0f)) {
+            if (manager.registerCallback(wifiIgnitionCallback(), CarProps.IGNITION_STATE_VENDOR, 0f)) {
                 wifiIgnitionManager = manager;
                 Log.i("WifiAutoBoot", "Subscribed to vehicle ignition for Wi-Fi wake");
             }
@@ -451,7 +471,10 @@ public final class StatusIconService extends Service {
         CarPropertyManager manager = wifiIgnitionManager;
         wifiIgnitionManager = null;
         try {
-            manager.unregisterCallback(wifiIgnitionCallback);
+            if (wifiIgnitionCallback instanceof CarPropertyManager.CarPropertyEventCallback) {
+                manager.unregisterCallback(
+                        (CarPropertyManager.CarPropertyEventCallback) wifiIgnitionCallback);
+            }
         } catch (RuntimeException e) {
             LogStore.add(this, "wifi auto: cannot remove ignition observer: " + e);
         }

@@ -82,7 +82,7 @@ public final class ScenarioService extends Service {
     private final Object lock = new Object();
 
     private final List<Scenario> scenarios = new ArrayList<>();
-    private final VehicleState.Listener vehicleListener = this::onVehicleStateChanged;
+    private Object vehicleListener;
     private boolean receiverRegistered;
     private boolean appPolling;
     private Boolean lastIgnition;
@@ -479,8 +479,15 @@ public final class ScenarioService extends Service {
         } catch (RuntimeException e) {
             LogStore.add(this, "scenario receiver failed: " + e);
         }
-        ensureVehicleState();
-        VehicleState.get().addListener(vehicleListener);
+        try {
+            ensureVehicleState();
+            if (vehicleListener == null) {
+                vehicleListener = (VehicleState.Listener) this::onVehicleStateChanged;
+            }
+            VehicleState.get().addListener((VehicleState.Listener) vehicleListener);
+        } catch (Throwable t) {
+            LogStore.add(this, "scenario vehicle state unavailable: " + t);
+        }
         lastIgnition = Telemetry.ignitionOn();
         lastGear = gearName(Telemetry.gear(this));
         lastForeground = ScenarioForeground.foregroundPackage(this);
@@ -910,7 +917,12 @@ public final class ScenarioService extends Service {
         cancelTimeAlarm();
         handler.removeCallbacks(vehicleTick);
         handler.removeCallbacksAndMessages(null);
-        VehicleState.get().removeListener(vehicleListener);
+        try {
+            if (vehicleListener != null) {
+                VehicleState.get().removeListener((VehicleState.Listener) vehicleListener);
+            }
+        } catch (Throwable ignored) {
+        }
         if (receiverRegistered) {
             try {
                 unregisterReceiver(receiver);

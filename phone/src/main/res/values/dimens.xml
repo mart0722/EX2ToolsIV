@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="screen_margin">16dp</dimen>
+    <dimen name="content_max_width">600dp</dimen>
+    <dimen name="list_padding_start">16dp</dimen>
+    <dimen name="list_padding_end">24dp</dimen>
+    <dimen name="list_one_line">56dp</dimen>
+    <dimen name="list_two_line">72dp</dimen>
+    <dimen name="field_gap">20dp</dimen>
+    <dimen name="section_gap">24dp</dimen>
+</resources>

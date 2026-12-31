@@ -32,6 +32,8 @@ public final class WakeReceiver extends BroadcastReceiver {
         WidgetUpdateService.sync(context);
         ScreenshotButtonService.sync(context);
         TaskManagerButtonService.sync(context);
+        com.ex2tools.iv.phone.PhoneMirrorService.sync(context);
+        com.ex2tools.iv.media.MediaControlService.sync(context);
         if (!ServiceModeManager.isActive(context) && ScenarioService.hasWakeTrigger(context)) {
             ScenarioService.startWake(context);
         }

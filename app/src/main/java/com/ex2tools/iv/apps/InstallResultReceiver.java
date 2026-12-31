@@ -45,7 +45,7 @@ public final class InstallResultReceiver extends BroadcastReceiver {
                     try {
                         c.getPackageManager().getPackageInstaller().abandonSession(sessionId);
                     } catch (RuntimeException e) {
-                        LogStore.add(c, "steering installer abandon: " + e);
+                        LogStore.add(c, "installer abandon: " + e);
                     }
                 }
             }
@@ -53,17 +53,21 @@ public final class InstallResultReceiver extends BroadcastReceiver {
 
         boolean ok = status == PackageInstaller.STATUS_SUCCESS;
         if (steering) {
-            int feedback = R.string.steering_patch_failed;
             if (ok) {
+                SteeringPatch.takeFailure();
                 if (restoreSteering) {
                     Prefs.setSteeringClimate(c, false);
                     SteeringKeysService.sync(c);
                 }
-                feedback = SteeringKeysService.startKeyServer(c)
+                int feedback = SteeringKeysService.startKeyServer(c)
                         ? (restoreSteering ? R.string.steering_patch_restored : R.string.steering_patch_installed)
                         : R.string.steering_patch_restart_failed;
+                Toast.makeText(c, feedback, Toast.LENGTH_LONG).show();
+            } else {
+                String reason = SteeringPatch.describeInstallFailure(c, status, message);
+                SteeringPatch.rememberFailure(reason);
+                Toast.makeText(c, reason, Toast.LENGTH_LONG).show();
             }
-            Toast.makeText(c, feedback, Toast.LENGTH_LONG).show();
             AppsRepository.broadcastRefresh(c);
             return;
         }

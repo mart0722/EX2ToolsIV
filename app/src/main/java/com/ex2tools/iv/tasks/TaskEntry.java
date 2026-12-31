@@ -12,6 +12,7 @@ public final class TaskEntry {
     public final Drawable icon;
     public boolean locked;
     public boolean selected;
+    public boolean custom;
 
     public TaskEntry(int taskId, String packageName, String label, Drawable icon, boolean locked) {
         this(taskId, packageName, label, icon, locked, -1, 0L);

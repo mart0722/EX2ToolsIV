@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Затемнение поверх обоев (обои и так тёмные) -->
+    <color name="home_scrim">#14000000</color>
+    <color name="home_window_bg">#FF0A0F16</color>
+    <!-- Прозрачное «стекло»: карточки, кнопки и рамка навигатора -->
+    <color name="home_card">#B8121822</color>
+    <color name="home_card_solid">#FF141A22</color>
+    <!-- Углы рамки навигатора: непрозрачные, ≈ цвет стекла поверх обоев -->
+    <color name="home_nav_corner">#FF0D131B</color>
+    <color name="home_card_stroke">#18D9C09A</color>
+    <color name="home_tile">#40202834</color>
+    <color name="home_tile_surface">#B818222C</color>
+    <color name="home_button_secondary">#24FFFFFF</color>
+    <!-- Нажатие: тёплый приглушённый блик, без белой вспышки -->
+    <color name="home_tile_pressed">#33C4A882</color>
+    <color name="home_tile_on_blue">#D24A6F96</color>
+    <color name="home_tile_on_orange">#D2A66B42</color>
+    <!-- Ожидание подтверждения от машины (обогрев руля и т.п.) -->
+    <color name="home_tile_pending">#B8926A3E</color>
+    <!-- Бежевый акцент: цвет машины на обоях (заголовки, лайк) -->
+    <color name="home_accent">#FFC9B08E</color>
+    <color name="home_accent_stroke">#59C9B08E</color>
+    <color name="home_text">#FFE8E2D8</color>
+    <color name="home_text_dim">#99D4CBBE</color>
+    <color name="home_danger">#FFE38D7C</color>
+    <color name="home_danger_stroke">#40E38D7C</color>
+    <color name="home_icon">#FFFFFFFF</color>
+    <color name="home_dot_on">#FFE0D4C4</color>
+    <color name="home_dot_off">#40D4CBBE</color>
+    <color name="home_track">#22D9C09A</color>
+    <color name="home_nav_placeholder">#FF151B24</color>
+    <color name="home_seat_menu_bg">#E6121822</color>
+    <color name="home_seat_menu_stroke">#33D9C09A</color>
+    <color name="home_seat_option">#33202834</color>
+    <color name="home_seat_option_on">#D2A66B42</color>
+
+    <!-- Режимные тона оболочки (лёгкий цвет поверх wallpaper). -->
+    <color name="shell_mode_overview">#28C9B08E</color>
+    <color name="shell_mode_drive">#224A6F96</color>
+    <color name="shell_mode_controls">#285B4A78</color>
+    <color name="shell_mode_screen">#223D7A6A</color>
+    <color name="shell_mode_apps">#26C48A4A</color>
+    <color name="shell_mode_service">#24486880</color>
+</resources>

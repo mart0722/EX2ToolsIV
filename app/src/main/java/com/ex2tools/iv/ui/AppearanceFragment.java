@@ -13,9 +13,20 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.fragment.app.Fragment;
 
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.SeekBar;
+import android.widget.TextView;
+
+import com.ex2tools.iv.LogStore;
 import com.ex2tools.iv.MainActivity;
 import com.ex2tools.iv.Prefs;
 import com.ex2tools.iv.R;
+import com.ex2tools.iv.home.HomeConfig;
+import com.ex2tools.iv.phone.PhoneAlertSound;
+import com.ex2tools.iv.phone.PhoneMirrorService;
+import com.ex2tools.iv.phone.PhoneSoundDialog;
+import com.ex2tools.iv.plugin.SystemUiPluginInstaller;
 import com.ex2tools.iv.screenshot.ScreenshotButtonService;
 import com.ex2tools.iv.tasks.TaskManagerButtonService;
 import com.ex2tools.iv.widgets.StockLauncherCards;
@@ -29,7 +40,13 @@ public final class AppearanceFragment extends Fragment {
     private FlymeSwitchRow switchTaskButton;
     private FlymeSwitchRow switchClimate;
     private FlymeSwitchRow switchScenarios;
+    private FlymeSwitchRow switchNavEmbed;
+    private FlymeSwitchRow switchPhoneMirror;
+    private FlymeSwitchRow switchPhoneClipboard;
+    private TextView navAppButton;
+    private TextView phoneMirrorSizeValue;
     private boolean binding;
+    private boolean sysUiBusy;
 
     private final SharedPreferences.OnSharedPreferenceChangeListener prefListener =
             (sharedPreferences, key) -> {
@@ -54,6 +71,11 @@ public final class AppearanceFragment extends Fragment {
         switchTaskButton = view.findViewById(R.id.switchTaskButton);
         switchClimate = view.findViewById(R.id.switchClimate);
         switchScenarios = view.findViewById(R.id.switchScenarios);
+        switchNavEmbed = view.findViewById(R.id.switchNavEmbed);
+        switchPhoneMirror = view.findViewById(R.id.switchPhoneMirror);
+        switchPhoneClipboard = view.findViewById(R.id.switchPhoneClipboard);
+        navAppButton = view.findViewById(R.id.settingsNavApp);
+        phoneMirrorSizeValue = view.findViewById(R.id.phoneMirrorSizeValue);
 
         binding = true;
         themeGroup.check(themeButton(Prefs.themeMode(c)));
@@ -123,7 +145,142 @@ public final class AppearanceFragment extends Fragment {
         view.findViewById(R.id.widgetStockCardsShow)
                 .setOnClickListener(v -> setStockCardsHidden(c, false));
 
+        bindPortedSettings(view, c);
         updateFromPrefs();
+    }
+
+    private void bindPortedSettings(View view, Context c) {
+        switchNavEmbed.setChecked(HomeConfig.navEmbedEnabled(c));
+        switchNavEmbed.setOnCheckedChangeListener((b, checked) -> {
+            if (binding || sysUiBusy) return;
+            beginNavEmbedToggle(checked);
+        });
+
+        updateNavAppRow(navAppButton);
+        navAppButton.setOnClickListener(v -> AppsPickerDialog.showSingle(c,
+                HomeConfig.navPackage(c),
+                getString(R.string.nav_picker_title), getString(R.string.nav_picker_subtitle),
+                pkg -> {
+                    HomeConfig.setNavPackage(c, pkg);
+                    updateNavAppRow(navAppButton);
+                }));
+
+        switchPhoneMirror.setChecked(Prefs.phoneMirror(c));
+        switchPhoneMirror.setOnCheckedChangeListener((b, checked) -> {
+            if (binding) return;
+            Prefs.setPhoneMirror(c, checked);
+            if (!checked) PhoneMirrorService.dismissBanner();
+            PhoneMirrorService.sync(c);
+        });
+        switchPhoneClipboard.setChecked(Prefs.phoneClipboard(c));
+        switchPhoneClipboard.setOnCheckedChangeListener((b, checked) -> {
+            if (binding) return;
+            Prefs.setPhoneClipboard(c, checked);
+        });
+        view.findViewById(R.id.settingsPhoneSound).setOnClickListener(v ->
+                PhoneSoundDialog.show(c, id -> Toast.makeText(c,
+                        getString(R.string.phone_sound_current_fmt,
+                                PhoneAlertSound.label(c, id)),
+                        Toast.LENGTH_SHORT).show()));
+
+        SeekBar size = view.findViewById(R.id.phoneMirrorSize);
+        int progress = Prefs.phoneMirrorSize(c);
+        size.setProgress(progress);
+        updatePhoneMirrorSizeLabel(progress);
+        size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int value, boolean fromUser) {
+                updatePhoneMirrorSizeLabel(value);
+                if (!fromUser) return;
+                Prefs.setPhoneMirrorSize(requireContext(), value);
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                Prefs.setPhoneMirrorSize(requireContext(), seekBar.getProgress());
+            }
+        });
+    }
+
+    private void updatePhoneMirrorSizeLabel(int progress) {
+        if (phoneMirrorSizeValue == null) return;
+        phoneMirrorSizeValue.setText(getString(R.string.phone_mirror_size_fmt, progress));
+    }
+
+    private void updateNavAppRow(TextView button) {
+        if (button == null || !isAdded()) return;
+        Context c = requireContext();
+        String name;
+        String pkg = HomeConfig.navPackage(c);
+        if (!HomeConfig.navPackageChosen(c)) {
+            name = getString(R.string.settings_nav_app_default_name);
+        } else {
+            try {
+                android.content.pm.PackageManager pm = c.getPackageManager();
+                name = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+            } catch (Throwable t) {
+                name = getString(R.string.settings_nav_app_missing, pkg);
+            }
+        }
+        button.setText(getString(R.string.settings_nav_app_row, name));
+    }
+
+    private void beginNavEmbedToggle(final boolean enable) {
+        final Context app = requireContext().getApplicationContext();
+        sysUiBusy = true;
+        binding = true;
+        if (switchNavEmbed != null) switchNavEmbed.setChecked(!enable);
+        binding = false;
+        Toast.makeText(requireContext(),
+                enable ? R.string.systemui_vdsafe_applying : R.string.systemui_vdsafe_removing,
+                Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            boolean ok;
+            try {
+                if (enable) {
+                    HomeConfig.setNavEmbedEnabled(app, true);
+                    ok = SystemUiPluginInstaller.ensurePatched(app, "nav-embed");
+                    if (!ok) HomeConfig.setNavEmbedEnabled(app, false);
+                } else {
+                    HomeConfig.setNavEmbedEnabled(app, false);
+                    ok = !SystemUiPluginInstaller.isNeeded(app)
+                            || SystemUiPluginInstaller.restore(app);
+                    if (!ok) HomeConfig.setNavEmbedEnabled(app, true);
+                }
+            } catch (Throwable t) {
+                LogStore.add(app, "nav embed toggle failed: " + t);
+                ok = false;
+                HomeConfig.setNavEmbedEnabled(app, !enable);
+            }
+            final boolean success = ok;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                sysUiBusy = false;
+                if (!isAdded()) return;
+                binding = true;
+                if (switchNavEmbed != null) {
+                    switchNavEmbed.setChecked(success ? enable
+                            : HomeConfig.navEmbedEnabled(requireContext()));
+                }
+                binding = false;
+                if (success) {
+                    Toast.makeText(requireContext(),
+                            enable ? R.string.systemui_vdsafe_enabled
+                                    : R.string.systemui_vdsafe_disabled,
+                            Toast.LENGTH_SHORT).show();
+                } else {
+                    String message = getString(R.string.systemui_vdsafe_failed);
+                    String detail = SystemUiPluginInstaller.lastMessage();
+                    if (detail != null && !detail.isEmpty()) message += "\n\n" + detail;
+                    FlymeDialog.showMessage(requireContext(),
+                            getString(R.string.nav_embed_title),
+                            message, getString(R.string.ok), null);
+                }
+            });
+        }, "nav-embed-plugin").start();
     }
 
     private void updateFromPrefs() {
@@ -136,6 +293,12 @@ public final class AppearanceFragment extends Fragment {
         switchTaskButton.setChecked(Prefs.taskButton(c));
         switchClimate.setChecked(Prefs.climateUiVisible(c));
         switchScenarios.setChecked(Prefs.scenariosVisible(c));
+        if (switchNavEmbed != null && !sysUiBusy) {
+            switchNavEmbed.setChecked(HomeConfig.navEmbedEnabled(c));
+        }
+        if (switchPhoneMirror != null) switchPhoneMirror.setChecked(Prefs.phoneMirror(c));
+        if (switchPhoneClipboard != null) switchPhoneClipboard.setChecked(Prefs.phoneClipboard(c));
+        updateNavAppRow(navAppButton);
         binding = false;
     }
 

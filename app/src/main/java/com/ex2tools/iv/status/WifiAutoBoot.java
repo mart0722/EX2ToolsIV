@@ -20,11 +20,9 @@ public final class WifiAutoBoot {
     private static final int ENABLE_ATTEMPTS = 24;
     private static final long ENABLE_RETRY_MS = 2500L;
     private static final long FIRST_SCAN_DELAY_MS = 2000L;
-    private static final long FAST_SCAN_MS = 5000L;
-    private static final long SLOW_SCAN_MS = 15000L;
-    private static final long FAST_SCAN_WINDOW_MS = 60000L;
-    private static final long MAX_SCAN_WINDOW_MS = 180000L;
+    private static final long DISCONNECTED_SCAN_MS = 10000L;
     private static boolean running;
+    private static volatile boolean stopRequested;
     private static Trigger pendingWake;
 
     private enum Trigger {
@@ -46,9 +44,19 @@ public final class WifiAutoBoot {
         start(context, Trigger.IGNITION);
     }
 
+    public static void sync(Context context) {
+        Context app = context.getApplicationContext();
+        if (Prefs.statusWifi(app) && Prefs.wifiAutoOnBoot(app)) {
+            start(app, Trigger.SCREEN);
+        } else {
+            stopRequested = true;
+        }
+    }
+
     private static synchronized void start(Context context, Trigger trigger) {
         Context app = context.getApplicationContext();
         if (!mayRun(app, trigger)) return;
+        stopRequested = false;
         if (running) {
             if (trigger == Trigger.IGNITION
                     || (trigger == Trigger.SCREEN && pendingWake == null)) pendingWake = trigger;
@@ -67,7 +75,7 @@ public final class WifiAutoBoot {
 
     private static synchronized void finish(Context context) {
         running = false;
-        if (pendingWake != null) {
+        if (pendingWake != null && !stopRequested) {
             Trigger trigger = pendingWake;
             pendingWake = null;
             start(context, trigger);
@@ -75,11 +83,12 @@ public final class WifiAutoBoot {
     }
 
     private static boolean mayRun(Context context, Trigger trigger) {
+        if (stopRequested) return false;
         if (!Prefs.statusWifi(context) || !Prefs.wifiAutoOnBoot(context)) return false;
         if (trigger == Trigger.BOOT) return true;
         if (trigger == Trigger.IGNITION) return Boolean.TRUE.equals(Telemetry.ignitionOn());
         PowerManager power = context.getSystemService(PowerManager.class);
-        return power != null && power.isInteractive();
+        return power == null || power.isInteractive();
     }
 
     private static void enableAndScan(Context context, Trigger trigger) {
@@ -92,52 +101,56 @@ public final class WifiAutoBoot {
         if (!enable(wm, context, trigger)) return;
         if (!sleep(FIRST_SCAN_DELAY_MS)) return;
 
-        long started = SystemClock.elapsedRealtime();
         int scans = 0;
-        while (mayRun(context, trigger)) {
+        boolean announcedConnected = false;
+        while (keepWatching(context, trigger)) {
             if (!wm.isWifiEnabled()) {
                 LogStore.add(context, "wifi auto: radio turned off, scan stopped");
                 return;
             }
             int state = connectionState(context, wm);
             if (state == 2) {
-                LogStore.add(context, "wifi auto: connected after " + scans + " scan(s)");
-                return;
-            }
-
-            if (state == 1) {
-                LogStore.add(context, "wifi auto: connecting, waiting");
+                if (!announcedConnected) {
+                    LogStore.add(context, "wifi auto: connected after " + scans + " scan(s)");
+                    announcedConnected = true;
+                }
             } else {
-                boolean scanRequested = false;
-                boolean reconnectRequested = false;
-                try {
-                    scanRequested = wm.startScan();
-                } catch (Throwable t) {
-                    LogStore.add(context, "wifi auto: startScan failed: " + t);
+                announcedConnected = false;
+                if (state == 1) {
+                    LogStore.add(context, "wifi auto: connecting, waiting");
+                } else {
+                    boolean scanRequested = false;
+                    boolean reconnectRequested = false;
+                    try {
+                        scanRequested = wm.startScan();
+                    } catch (Throwable t) {
+                        LogStore.add(context, "wifi auto: startScan failed: " + t);
+                    }
+                    try {
+                        reconnectRequested = wm.reconnect();
+                    } catch (Throwable t) {
+                        LogStore.add(context, "wifi auto: reconnect failed: " + t);
+                    }
+                    scans++;
+                    LogStore.add(context, "wifi auto: scan " + scans
+                            + " requested=" + scanRequested + " reconnect=" + reconnectRequested);
                 }
-                try {
-                    reconnectRequested = wm.reconnect();
-                } catch (Throwable t) {
-                    LogStore.add(context, "wifi auto: reconnect failed: " + t);
-                }
-                scans++;
-                LogStore.add(context, "wifi auto: scan " + scans
-                        + " requested=" + scanRequested + " reconnect=" + reconnectRequested);
             }
 
-            long elapsed = SystemClock.elapsedRealtime() - started;
-            if (elapsed >= MAX_SCAN_WINDOW_MS) {
-                LogStore.add(context, "wifi auto: scan window finished (" + scans + " scans)");
-                return;
-            }
-            if (!sleep(elapsed < FAST_SCAN_WINDOW_MS ? FAST_SCAN_MS : SLOW_SCAN_MS)) return;
+            if (!sleep(DISCONNECTED_SCAN_MS)) return;
         }
         LogStore.add(context, "wifi auto: cancelled");
     }
 
+    private static boolean keepWatching(Context context, Trigger trigger) {
+        return !stopRequested
+                && Prefs.statusWifi(context)
+                && Prefs.wifiAutoOnBoot(context);
+    }
+
     private static boolean enable(WifiManager wm, Context context, Trigger trigger) {
         for (int attempt = 1; attempt <= ENABLE_ATTEMPTS; attempt++) {
-            if (!mayRun(context, trigger)) {
+            if (!mayRun(context, trigger) && trigger != Trigger.BOOT) {
                 LogStore.add(context, "wifi auto: cancelled");
                 return false;
             }
@@ -195,9 +208,13 @@ public final class WifiAutoBoot {
     }
 
     private static boolean sleep(long ms) {
+        long until = SystemClock.elapsedRealtime() + ms;
         try {
-            Thread.sleep(ms);
-            return true;
+            while (SystemClock.elapsedRealtime() < until) {
+                if (stopRequested) return false;
+                Thread.sleep(Math.min(500L, until - SystemClock.elapsedRealtime()));
+            }
+            return !stopRequested;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return false;

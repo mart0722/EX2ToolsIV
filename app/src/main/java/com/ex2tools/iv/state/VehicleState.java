@@ -64,25 +64,35 @@ public final class VehicleState {
     private long eventCount;
     private long notifyCount;
 
-    private final CarPropertyManager.CarPropertyEventCallback callback =
-            new CarPropertyManager.CarPropertyEventCallback() {
-                @Override
-                public void onChangeEvent(CarPropertyValue value) {
-                    if (value == null) return;
-                    int id = value.getPropertyId();
-                    Object raw = id == CarProps.HVAC_TEMP_AOSP
-                            ? climateSetpoint(value) : value.getValue();
-                    if (raw == null) return;
-                    long ts = value.getTimestamp() / 1_000_000L;
-                    if (ts <= 0L) ts = SystemClock.elapsedRealtime();
-                    put(id, value.getAreaId(), raw, ts, true);
-                }
+    private Object callback;
 
-                @Override
-                public void onErrorEvent(int propertyId, int zone) {
-                    // Ничего не делаем: опрос-подстраховка всё равно прочитает значение.
-                }
-            };
+    private CarPropertyManager.CarPropertyEventCallback callback() {
+        Object local = callback;
+        if (local instanceof CarPropertyManager.CarPropertyEventCallback) {
+            return (CarPropertyManager.CarPropertyEventCallback) local;
+        }
+        CarPropertyManager.CarPropertyEventCallback created =
+                new CarPropertyManager.CarPropertyEventCallback() {
+                    @Override
+                    public void onChangeEvent(CarPropertyValue value) {
+                        if (value == null) return;
+                        int id = value.getPropertyId();
+                        Object raw = id == CarProps.HVAC_TEMP_AOSP
+                                ? climateSetpoint(value) : value.getValue();
+                        if (raw == null) return;
+                        long ts = value.getTimestamp() / 1_000_000L;
+                        if (ts <= 0L) ts = SystemClock.elapsedRealtime();
+                        put(id, value.getAreaId(), raw, ts, true);
+                    }
+
+                    @Override
+                    public void onErrorEvent(int propertyId, int zone) {
+                        // Ничего не делаем: опрос-подстраховка всё равно прочитает значение.
+                    }
+                };
+        callback = created;
+        return created;
+    }
 
     public static VehicleState get() {
         VehicleState local = instance;
@@ -266,7 +276,7 @@ public final class VehicleState {
         CarPropertyManager manager = cpm;
         if (manager == null) return;
         try {
-            if (!manager.registerCallback(callback, id, 0f)) {
+            if (!manager.registerCallback(callback(), id, 0f)) {
                 synchronized (lock) {
                     registered.remove(id);
                     failed.add(id);

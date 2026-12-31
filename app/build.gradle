@@ -38,11 +38,16 @@ android {
         applicationId 'com.ex2tools.iv'
         minSdk 28
         targetSdk 29
-        versionCode 226
-        versionName '2.6.1'
+        versionCode 232
+        versionName '2.7'
         resConfigs 'ru'
         ndk {
-            abiFilters 'arm64-v8a'
+            // -PemuAbi: добавить x86_64 для запуска в эмуляторе
+            if (project.hasProperty('emuAbi')) {
+                abiFilters 'arm64-v8a', 'x86_64'
+            } else {
+                abiFilters 'arm64-v8a'
+            }
         }
     }
 
@@ -97,6 +102,7 @@ dependencies {
     implementation 'com.google.android.material:material:1.12.0'
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
     implementation 'androidx.recyclerview:recyclerview:1.3.2'
+    implementation 'androidx.viewpager2:viewpager2:1.0.0'
     implementation 'androidx.core:core:1.13.1'
     implementation 'com.google.zxing:core:3.5.3'
     implementation 'com.android.tools.smali:smali-dexlib2:3.0.3'

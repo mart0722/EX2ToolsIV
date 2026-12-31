@@ -23,6 +23,7 @@ public final class MicToastSuppressor {
     }
 
     public static void apply(Context c) {
+        Prefs.migrateConnAdaptorSilence(c);
         boolean hide = Prefs.hideMicToast(c);
         boolean ok = PermissionsDialog.setAppOp(c, PACKAGE, OP_TOAST, !hide);
         LogStore.add(c, "mic toast suppression " + (hide ? "on" : "off") + " ok=" + ok);

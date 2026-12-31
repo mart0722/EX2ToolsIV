@@ -125,6 +125,7 @@ public final class AppsFragment extends Fragment {
         loading = view.findViewById(R.id.appsLoading);
         usb = view.findViewById(R.id.appsUsb);
         qr = view.findViewById(R.id.appsQr);
+        View optimize = view.findViewById(R.id.appsOptimize);
         detailEmpty = view.findViewById(R.id.detailEmpty);
         detailPanel = view.findViewById(R.id.detailPanel);
         detailIcon = view.findViewById(R.id.detailIcon);
@@ -182,6 +183,9 @@ public final class AppsFragment extends Fragment {
         });
         usb.setOnClickListener(v -> openApkPicker());
         qr.setOnClickListener(v -> startQr());
+        if (optimize != null) {
+            optimize.setOnClickListener(v -> OptimizeAppsDialog.show(requireContext()));
+        }
 
         updateSummary();
         updateEmpty();

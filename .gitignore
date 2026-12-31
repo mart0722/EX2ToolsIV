@@ -17,9 +17,11 @@ signing/*.keystore
 signing/*.pk8
 signing/*.pem
 signing/*.p12
+belkaui/signing/*.jks
 
 # Built packages
 *.apk
+*.apkm
 *.aab
 *.ap_
 *.dex

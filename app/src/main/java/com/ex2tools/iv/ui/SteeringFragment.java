@@ -28,6 +28,7 @@ import com.ex2tools.iv.Prefs;
 import com.ex2tools.iv.R;
 import com.ex2tools.iv.apps.SteeringPatch;
 import com.ex2tools.iv.media.MediaBridgeService;
+import com.ex2tools.iv.media.MediaControlService;
 import com.ex2tools.iv.service.MicToastSuppressor;
 import com.ex2tools.iv.voice.SteeringButton;
 import com.ex2tools.iv.voice.SteeringKeysService;
@@ -91,6 +92,13 @@ public final class SteeringFragment extends Fragment {
             MediaBridgeService.sync(requireContext());
             Toast.makeText(requireContext(), checked ? R.string.media_bridge_running
                     : R.string.media_bridge_title, Toast.LENGTH_SHORT).show();
+        });
+
+        FlymeSwitchRow pauseDoor = view.findViewById(R.id.steeringPauseDoor);
+        pauseDoor.setChecked(Prefs.pauseOnDriverDoor(requireContext()));
+        pauseDoor.setOnCheckedChangeListener((button, checked) -> {
+            Prefs.setPauseOnDriverDoor(requireContext(), checked);
+            MediaControlService.sync(requireContext());
         });
 
         FlymeSwitchRow hideMicToast = view.findViewById(R.id.steeringHideMicToast);
@@ -320,6 +328,8 @@ public final class SteeringFragment extends Fragment {
                     return;
                 }
                 render(view, state);
+                String failure = SteeringPatch.takeFailure();
+                if (failure != null && !failure.isEmpty()) showPatchError(failure);
                 if (state.busy()) main.postDelayed(retry, 1000L);
             });
         });
@@ -357,6 +367,16 @@ public final class SteeringFragment extends Fragment {
                 action, getString(R.string.confirm_cancel), () -> changePatch(install));
     }
 
+    private void showPatchError(String reason) {
+        Context ui = getContext();
+        if (!started || ui == null) {
+            SteeringPatch.rememberFailure(reason);
+            return;
+        }
+        FlymeDialog.showConfirmLeft(ui, getString(R.string.steering_patch_failed),
+                reason, getString(R.string.ok), null, null);
+    }
+
     private void changePatch(boolean install) {
         View view = getView();
         if (view == null || changing) return;
@@ -367,8 +387,10 @@ public final class SteeringFragment extends Fragment {
             try {
                 SteeringPatch.change(app, install);
             } catch (Exception e) {
-                LogStore.add(app, "steering patch " + (install ? "install" : "restore") + ": " + e);
-                main.post(() -> Toast.makeText(app, R.string.steering_patch_failed, Toast.LENGTH_LONG).show());
+                String reason = SteeringPatch.describeFailure(app, e);
+                LogStore.add(app, "steering patch " + (install ? "install" : "restore")
+                        + ": " + e + " | " + reason);
+                main.post(() -> showPatchError(reason));
             } finally {
                 main.post(() -> {
                     changing = false;
