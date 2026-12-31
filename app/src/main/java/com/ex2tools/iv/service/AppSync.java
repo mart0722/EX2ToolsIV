@@ -56,6 +56,8 @@ public final class AppSync {
             com.ex2tools.iv.service.WindowFollowService.startIfEnabled(app);
             com.ex2tools.iv.webui.WebUiService.sync(app);
             com.ex2tools.iv.tasks.LauncherWhitelistOverlay.syncAsync(app, "sync");
+            com.ex2tools.iv.phone.PhoneMirrorService.sync(app);
+            com.ex2tools.iv.media.MediaControlService.sync(app);
         } catch (Throwable t) {
             LogStore.add(app, "service sync failed: " + t);
         }

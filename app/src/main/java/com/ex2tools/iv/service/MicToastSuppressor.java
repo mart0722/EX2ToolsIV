@@ -4,6 +4,7 @@ import android.content.Context;
 
 import com.ex2tools.iv.LogStore;
 import com.ex2tools.iv.Prefs;
+import com.ex2tools.iv.apps.ConnAdaptorPatch;
 import com.ex2tools.iv.apps.PermissionsDialog;
 
 /**
@@ -23,6 +24,8 @@ public final class MicToastSuppressor {
     }
 
     public static void apply(Context c) {
+        Prefs.migrateConnAdaptorSilence(c);
+        ConnAdaptorPatch.restoreLegacyIfNeeded(c);
         boolean hide = Prefs.hideMicToast(c);
         boolean ok = PermissionsDialog.setAppOp(c, PACKAGE, OP_TOAST, !hide);
         LogStore.add(c, "mic toast suppression " + (hide ? "on" : "off") + " ok=" + ok);

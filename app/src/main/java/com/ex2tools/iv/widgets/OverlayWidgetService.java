@@ -73,7 +73,7 @@ public final class OverlayWidgetService extends Service {
     private long lastScenarioSecond = -1L;
     private boolean mediaWatcherRequested;
 
-    private final VehicleState.Listener stateListener = this::onVehicleStateChanged;
+    private Object stateListener;
 
     private void onVehicleStateChanged() {
         if (destroyed) return;
@@ -331,8 +331,15 @@ public final class OverlayWidgetService extends Service {
         // Keep the shared action/widget service alive while floating widgets exist
         // so taps are handled without cold-starting a foreground service.
         WidgetUpdateService.sync(this);
-        WidgetsCommon.subscribeAll(this);
-        VehicleState.get().addListener(stateListener);
+        try {
+            WidgetsCommon.subscribeAll(this);
+            if (stateListener == null) {
+                stateListener = (VehicleState.Listener) this::onVehicleStateChanged;
+            }
+            VehicleState.get().addListener((VehicleState.Listener) stateListener);
+        } catch (Throwable t) {
+            LogStore.add(this, "overlay: vehicle state unavailable: " + t);
+        }
         handler.post(poll);
         handler.post(speedTick);
     }
@@ -371,7 +378,12 @@ public final class OverlayWidgetService extends Service {
         instance = null;
         running = false;
         LogStore.add(this, "overlay service destroyed");
-        VehicleState.get().removeListener(stateListener);
+        try {
+            if (stateListener != null) {
+                VehicleState.get().removeListener((VehicleState.Listener) stateListener);
+            }
+        } catch (Throwable ignored) {
+        }
         syncMediaWatcher(false);
         handler.removeCallbacksAndMessages(null);
         for (OverlaySpec spec : specs) {
@@ -645,7 +657,8 @@ public final class OverlayWidgetService extends Service {
                     new InputStreamReader(p.getInputStream()))) {
                 String line = r.readLine();
                 if (line == null || line.isEmpty()) return false;
-                return !line.contains("com.flyme.auto.launcher/");
+                return !line.contains("com.flyme.auto.launcher/")
+                        && !line.contains("com.ex2tools.iv.home.HomeActivity");
             }
         } catch (Throwable t) {
             return false;

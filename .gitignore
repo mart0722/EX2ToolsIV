@@ -17,12 +17,15 @@ signing/*.keystore
 signing/*.pk8
 signing/*.pem
 signing/*.p12
+belkaui/signing/*.jks
 
 # Built packages
 *.apk
+*.apkm
 *.aab
 *.ap_
 *.dex
 
-# Bundled StarApps assets (not build outputs)
+# Bundled vendor assets (not build outputs)
 !app/src/main/assets/starapps/*.apk
+!app/src/main/assets/connadaptor/*.apk

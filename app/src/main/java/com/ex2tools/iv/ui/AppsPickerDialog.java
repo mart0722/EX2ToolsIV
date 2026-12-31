@@ -50,15 +50,27 @@ public final class AppsPickerDialog {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
 
+    private final java.util.function.Consumer<String> singlePick;
     private AppsPickerAdapter adapter;
     private TextView counter;
     private TextView empty;
     private TextView loading;
 
     private AppsPickerDialog(Context context, Listener listener) {
+        this(context, listener, null, null, null, null);
+    }
+
+    private AppsPickerDialog(Context context, Listener listener,
+                             java.util.function.Consumer<String> singlePick,
+                             String current, CharSequence title, CharSequence subtitle) {
         this.context = context;
         this.listener = listener;
-        this.selected.addAll(Prefs.overlayApps(context));
+        this.singlePick = singlePick;
+        if (singlePick != null) {
+            if (current != null) this.selected.add(current);
+        } else {
+            this.selected.addAll(Prefs.overlayApps(context));
+        }
 
         dialog = new Dialog(context, R.style.Theme_EX2ToolsIV_Dialog);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -76,6 +88,8 @@ public final class AppsPickerDialog {
             window.setLayout(width, height);
         }
 
+        if (title != null) ((TextView) dialog.findViewById(R.id.appsPickerTitle)).setText(title);
+        if (subtitle != null) ((TextView) dialog.findViewById(R.id.appsPickerSubtitle)).setText(subtitle);
         counter = dialog.findViewById(R.id.appsPickerCounter);
         empty = dialog.findViewById(R.id.appsPickerEmpty);
         loading = dialog.findViewById(R.id.appsPickerLoading);
@@ -93,6 +107,7 @@ public final class AppsPickerDialog {
                 Toast.makeText(context, R.string.widgets_apps_limit, Toast.LENGTH_SHORT).show();
             }
         });
+        adapter.setSingle(singlePick != null);
         list.setAdapter(adapter);
 
         EditText search = dialog.findViewById(R.id.appsPickerSearch);
@@ -118,6 +133,12 @@ public final class AppsPickerDialog {
         FlymePress.bind(save);
         cancel.setOnClickListener(v -> dialog.dismiss());
         save.setOnClickListener(v -> {
+            if (singlePick != null) {
+                String pkg = selected.isEmpty() ? null : selected.iterator().next();
+                dialog.dismiss();
+                singlePick.accept(pkg);
+                return;
+            }
             Prefs.setOverlayApps(context, currentLaunchableSelection());
             dialog.dismiss();
             if (listener != null) listener.onSaved();
@@ -129,6 +150,11 @@ public final class AppsPickerDialog {
 
     public static void show(Context context, Listener listener) {
         new AppsPickerDialog(context, listener).open();
+    }
+
+    public static void showSingle(Context context, String current, CharSequence title,
+                                  CharSequence subtitle, java.util.function.Consumer<String> onPicked) {
+        new AppsPickerDialog(context, null, onPicked, current, title, subtitle).open();
     }
 
     private void open() {

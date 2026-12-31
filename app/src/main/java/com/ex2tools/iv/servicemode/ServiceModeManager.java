@@ -282,6 +282,11 @@ public final class ServiceModeManager {
         } catch (Throwable ignored) {
         }
         try {
+            c.stopService(new Intent(c, com.ex2tools.iv.phone.PhoneMirrorService.class));
+            c.stopService(new Intent(c, com.ex2tools.iv.media.MediaControlService.class));
+        } catch (Throwable ignored) {
+        }
+        try {
             c.stopService(new Intent(c, TripResetService.class));
         } catch (Throwable ignored) {
         }
@@ -326,6 +331,12 @@ public final class ServiceModeManager {
             com.ex2tools.iv.voice.VoiceService.sync(c);
         } catch (Throwable t) {
             LogStore.add(c, "restore voice failed: " + t);
+        }
+        try {
+            com.ex2tools.iv.phone.PhoneMirrorService.sync(c);
+            com.ex2tools.iv.media.MediaControlService.sync(c);
+        } catch (Throwable t) {
+            LogStore.add(c, "restore extra services failed: " + t);
         }
     }
 

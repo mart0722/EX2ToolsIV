@@ -6,21 +6,30 @@ import com.android.tools.smali.dexlib2.Opcodes;
 import com.android.tools.smali.dexlib2.builder.BuilderInstruction;
 import com.android.tools.smali.dexlib2.builder.Label;
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation;
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10t;
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x;
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11n;
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x;
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21c;
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21t;
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction22c;
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c;
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc;
 import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile;
 import com.android.tools.smali.dexlib2.iface.ClassDef;
 import com.android.tools.smali.dexlib2.iface.Method;
 import com.android.tools.smali.dexlib2.iface.MethodImplementation;
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction;
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction;
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
 import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef;
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod;
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableFieldReference;
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference;
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableTypeReference;
 import com.android.tools.smali.dexlib2.util.MethodUtil;
 import com.android.tools.smali.dexlib2.writer.io.MemoryDataStore;
 import com.android.tools.smali.dexlib2.writer.pool.DexPool;
@@ -53,7 +62,8 @@ import java.util.zip.ZipOutputStream;
  * Runtime-патчер штатного SystemUI-плагина (dexlib2):
  *  - дата в часах (StatusTimeIconLayout.setWidgets/getTextViewWidth);
  *  - порядок иконок (StatusIconInfo.getRank, StatusContentLayout.addIcon);
- *  - док 4..12 + прозрачность (ShortcutAdapter, HorizontalDragLayout, ShortcutContainerView).
+ *  - док 4..12 + прозрачность (ShortcutAdapter, HorizontalDragLayout, ShortcutContainerView);
+ *  - игнор VirtualDisplay для встроенного навигатора (TopTaskTracker).
  * Inject-классы (com.ex2tools.date.*, com.ex2tools.plugin.*) извлекаются из
  * собственного APK. Результат подписывается platform-ключом (ApkSigner v1+v2).
  */
@@ -61,7 +71,7 @@ public final class SystemUiPluginPatcher {
 
     public static final String PKG = "com.flyme.auto.systemuiplugin";
     public static final String MARKER = "assets/ex2-sysui-plugin.txt";
-    public static final int PATCH_REV = 3;
+    public static final int PATCH_REV = 4;
 
     private static final String DATE = "Lcom/ex2tools/date/Ex2Date;";
     private static final String ORDER = "Lcom/ex2tools/date/Ex2Order;";
@@ -96,6 +106,34 @@ public final class SystemUiPluginPatcher {
     private static final String T_CONTAINER = "Lcom/flyme/auto/systemuiplugin/systembar/ShortcutContainerView;";
     private static final String T_TEMP_VIEW = "Lcom/flyme/auto/hvacapi/widget/TemperatureView;";
     private static final String T_TEMP_DOCK = "Lcom/flyme/auto/hvacapi/widget/DockOSDTemperatureView;";
+    private static final String T_TRACKER = "Lcom/flyme/auto/systemuiplugin/systembar/TopTaskTracker;";
+    private static final String T_TRACKER1 = "Lcom/flyme/auto/systemuiplugin/systembar/TopTaskTracker$1;";
+    private static final String T_DM = "Landroid/hardware/display/DisplayManager;";
+    private static final String T_DISPLAY = "Landroid/view/Display;";
+    private static final String T_SPARSE = "Landroid/util/SparseArray;";
+    private static final String T_BUNDLE = "Landroid/os/Bundle;";
+    private static final ImmutableMethodReference GET_DISPLAY_REF =
+            new ImmutableMethodReference(T_DM, "getDisplay", Collections.singletonList("I"), T_DISPLAY);
+    private static final ImmutableMethodReference SPARSE_PUT_REF =
+            new ImmutableMethodReference(T_SPARSE, "put", Arrays.asList("I", "Ljava/lang/Object;"), "V");
+    private static final ImmutableMethodReference SPARSE_REMOVE_REF =
+            new ImmutableMethodReference(T_SPARSE, "remove", Collections.singletonList("I"), "V");
+    private static final ImmutableFieldReference DISPLAYS_FIELD =
+            new ImmutableFieldReference(T_TRACKER, "mDisplays", T_SPARSE);
+    private static final ImmutableFieldReference TRACKER1_THIS =
+            new ImmutableFieldReference(T_TRACKER1, "this$0", T_TRACKER);
+    private static final ImmutableMethodReference ACCESS_DM =
+            new ImmutableMethodReference(T_TRACKER, "access$000",
+                    Collections.singletonList(T_TRACKER), T_DM);
+    private static final ImmutableMethodReference ACCESS_DISPLAYS =
+            new ImmutableMethodReference(T_TRACKER, "access$100",
+                    Collections.singletonList(T_TRACKER), T_SPARSE);
+    private static final ImmutableMethodReference ACCESS_REFRESH =
+            new ImmutableMethodReference(T_TRACKER, "access$200",
+                    Arrays.asList(T_TRACKER, "I", T_BUNDLE), "V");
+    private static final ImmutableMethodReference BUNDLE_INIT =
+            new ImmutableMethodReference(T_BUNDLE, "<init>", Collections.emptyList(), "V");
+    private static final ImmutableTypeReference BUNDLE_TYPE = new ImmutableTypeReference(T_BUNDLE);
     private static final String TEMP_BAR = "Lcom/ex2tools/plugin/Ex2TempBar;";
     private static final ImmutableMethodReference TEMP_DRAW = new ImmutableMethodReference(
             TEMP_BAR, "draw", Arrays.asList("Landroid/view/View;", "Landroid/graphics/Canvas;"), "Z");
@@ -118,6 +156,8 @@ public final class SystemUiPluginPatcher {
         boolean drag;
         boolean container;
         boolean temp;
+        boolean tracker;
+        boolean tracker1;
     }
 
     public static void patch(File factoryApk, byte[] injectDex, String versionName,
@@ -146,10 +186,11 @@ public final class SystemUiPluginPatcher {
                 }
             }
             if (!seen.time || !seen.info || !seen.content || !seen.adapter
-                    || !seen.drag || !seen.container) {
+                    || !seen.drag || !seen.container || !seen.tracker || !seen.tracker1) {
                 throw new IOException("unsupported systemui plugin (status=" + seen.time
                         + "/" + seen.info + "/" + seen.content + " dock=" + seen.adapter
-                        + "/" + seen.drag + "/" + seen.container + ")");
+                        + "/" + seen.drag + "/" + seen.container + " tracker="
+                        + seen.tracker + "/" + seen.tracker1 + ")");
             }
             writeOverlay(zip, patched, injectDex, MARKER,
                     buildMarker(versionName), newVersionCode, unsigned);
@@ -165,7 +206,7 @@ public final class SystemUiPluginPatcher {
 
     private static String buildMarker(String versionName) {
         return "patch=1\nrev=" + PATCH_REV + "\nbase=" + (versionName == null ? "" : versionName)
-                + "\nfeatures=date,order,dock,alpha\n";
+                + "\nfeatures=date,order,dock,alpha,vdsafe\n";
     }
 
     public static String markerRevision(File apk) {
@@ -312,6 +353,44 @@ public final class SystemUiPluginPatcher {
                             && m.getParameterTypes().size() == 1
                             && "V".equals(m.getReturnType())) {
                         return patchTempSet(m);
+                    }
+                    return m;
+                }
+            });
+        }
+        if (T_TRACKER.equals(type)) {
+            // ActivityView VirtualDisplay: getDisplays()/getDisplay(id) дают NPE в SystemUI.
+            seen.tracker = true;
+            return patchMethods(cls, new MethodPatcher() {
+                @Override
+                public Method patch(Method m) throws IOException {
+                    if ("<init>".equals(m.getName()) && m.getParameterTypes().size() == 3
+                            && "V".equals(m.getReturnType())) {
+                        return patchTopTaskTrackerInit(m);
+                    }
+                    return m;
+                }
+            });
+        }
+        if (T_TRACKER1.equals(type)) {
+            seen.tracker1 = true;
+            return patchMethods(cls, new MethodPatcher() {
+                @Override
+                public Method patch(Method m) throws IOException {
+                    if (m.getImplementation() == null) return m;
+                    if (m.getParameterTypes().size() != 1
+                            || !"I".contentEquals(m.getParameterTypes().get(0))
+                            || !"V".equals(m.getReturnType())) {
+                        return m;
+                    }
+                    if ("onDisplayAdded".equals(m.getName())) {
+                        return rewriteDisplayCallback(m, true, 2);
+                    }
+                    if ("onDisplayChanged".equals(m.getName())) {
+                        return rewriteDisplayCallback(m, false, 0);
+                    }
+                    if ("onDisplayRemoved".equals(m.getName())) {
+                        return rewriteDisplayRemoved(m);
                     }
                     return m;
                 }
@@ -498,6 +577,157 @@ public final class SystemUiPluginPatcher {
         }
         if (count == 0) throw new IOException("onFinishInflate return-void not found");
         return withCode(m, impl);
+    }
+
+    /**
+     * Конструктор больше не зовёт {@code getDisplays()} (NPE на VirtualDisplay):
+     * в {@code mDisplays} кладётся только DEFAULT_DISPLAY 0.
+     */
+    private static Method patchTopTaskTrackerInit(Method m) throws IOException {
+        requireImpl(m);
+        MutableMethodImplementation impl = new MutableMethodImplementation(m.getImplementation());
+        int locals = impl.getRegisterCount() - MethodUtil.getParameterRegisterCount(m);
+        if (locals < 6) throw new IOException("TopTaskTracker.<init> locals=" + locals);
+        int p0 = impl.getRegisterCount() - MethodUtil.getParameterRegisterCount(m);
+        List<BuilderInstruction> snapshot = new ArrayList<>(impl.getInstructions());
+        int start = -1;
+        int dmReg = -1;
+        for (int i = 0; i < snapshot.size(); i++) {
+            if (!invokes(snapshot.get(i), T_DM, "getDisplays")) continue;
+            if (!(snapshot.get(i) instanceof FiveRegisterInstruction)
+                    || ((FiveRegisterInstruction) snapshot.get(i)).getRegisterCount() != 1) {
+                throw new IOException("TopTaskTracker getDisplays invoke form");
+            }
+            start = i;
+            dmReg = ((FiveRegisterInstruction) snapshot.get(i)).getRegisterC();
+            break;
+        }
+        if (start < 0) throw new IOException("TopTaskTracker getDisplays not found");
+        if (start + 7 >= snapshot.size()) throw new IOException("TopTaskTracker getDisplays truncated");
+        if (snapshot.get(start + 1).getOpcode() != Opcode.MOVE_RESULT_OBJECT
+                || !invokes(snapshot.get(start + 2), "Ljava/util/Arrays;", "asList")
+                || snapshot.get(start + 3).getOpcode() != Opcode.MOVE_RESULT_OBJECT
+                || snapshot.get(start + 4).getOpcode() != Opcode.NEW_INSTANCE
+                || snapshot.get(start + 5).getOpcode() != Opcode.CONST_4
+                || snapshot.get(start + 6).getOpcode() != Opcode.INVOKE_DIRECT
+                || !invokes(snapshot.get(start + 7), "Ljava/lang/Iterable;", "forEach")) {
+            throw new IOException("TopTaskTracker getDisplays sequence mismatch");
+        }
+        for (int k = 0; k < 8; k++) impl.removeInstruction(start);
+
+        int i = start;
+        impl.addInstruction(i++, new BuilderInstruction11n(Opcode.CONST_4, 3, 0));
+        int tryStart = i;
+        impl.addInstruction(i++, new BuilderInstruction35c(Opcode.INVOKE_VIRTUAL,
+                2, dmReg, 3, 0, 0, 0, GET_DISPLAY_REF));
+        impl.addInstruction(i++, new BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 4));
+        int ifNull = i;
+        impl.addInstruction(i++, new BuilderInstruction11n(Opcode.CONST_4, 0, 0));
+        impl.addInstruction(i++, new BuilderInstruction22c(Opcode.IGET_OBJECT, 3, p0, DISPLAYS_FIELD));
+        impl.addInstruction(i++, new BuilderInstruction11n(Opcode.CONST_4, 5, 0));
+        impl.addInstruction(i++, new BuilderInstruction35c(Opcode.INVOKE_VIRTUAL,
+                3, 3, 5, 4, 0, 0, SPARSE_PUT_REF));
+        int tryEnd = i;
+        int gotoAfter = i;
+        impl.addInstruction(i++, new BuilderInstruction11n(Opcode.CONST_4, 0, 0));
+        int catchAt = i;
+        impl.addInstruction(i++, new BuilderInstruction11x(Opcode.MOVE_EXCEPTION, 3));
+        int after = i;
+        impl.addInstruction(i, new BuilderInstruction11n(Opcode.CONST_4, 5, 1));
+
+        Label skipPut = impl.newLabelForIndex(tryEnd);
+        Label catchLabel = impl.newLabelForIndex(catchAt);
+        Label afterLabel = impl.newLabelForIndex(after);
+        impl.replaceInstruction(ifNull, new BuilderInstruction21t(Opcode.IF_EQZ, 4, skipPut));
+        impl.replaceInstruction(gotoAfter, new BuilderInstruction10t(Opcode.GOTO, afterLabel));
+        impl.addCatch("Ljava/lang/Throwable;", impl.newLabelForIndex(tryStart), skipPut, catchLabel);
+        return withCode(m, impl);
+    }
+
+    /**
+     * DisplayListener: игнор {@code displayId != 0}, {@code getDisplay} в try/null.
+     * {@code refreshType} 2 = ADDED; для CHANGED refresh не вызывается.
+     */
+    private static Method rewriteDisplayCallback(Method m, boolean refresh, int refreshType)
+            throws IOException {
+        requireImpl(m);
+        MutableMethodImplementation impl = new MutableMethodImplementation(4);
+        impl.addInstruction(new BuilderInstruction11n(Opcode.CONST_4, 0, 0));
+        impl.addInstruction(new BuilderInstruction10x(Opcode.RETURN_VOID));
+        impl.addInstruction(new BuilderInstruction22c(Opcode.IGET_OBJECT, 0, 2, TRACKER1_THIS));
+        impl.addInstruction(new BuilderInstruction35c(Opcode.INVOKE_STATIC,
+                1, 0, 0, 0, 0, 0, ACCESS_DISPLAYS));
+        impl.addInstruction(new BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0));
+        impl.addInstruction(new BuilderInstruction22c(Opcode.IGET_OBJECT, 1, 2, TRACKER1_THIS));
+        impl.addInstruction(new BuilderInstruction35c(Opcode.INVOKE_STATIC,
+                1, 1, 0, 0, 0, 0, ACCESS_DM));
+        impl.addInstruction(new BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 1));
+        impl.addInstruction(new BuilderInstruction35c(Opcode.INVOKE_VIRTUAL,
+                2, 1, 3, 0, 0, 0, GET_DISPLAY_REF));
+        impl.addInstruction(new BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 1));
+        int ifNull = impl.getInstructions().size();
+        impl.addInstruction(new BuilderInstruction11n(Opcode.CONST_4, 0, 0));
+        impl.addInstruction(new BuilderInstruction35c(Opcode.INVOKE_VIRTUAL,
+                3, 0, 3, 1, 0, 0, SPARSE_PUT_REF));
+        int tryEnd = impl.getInstructions().size();
+        int gotoAfter = tryEnd;
+        impl.addInstruction(new BuilderInstruction11n(Opcode.CONST_4, 0, 0));
+        int catchAt = impl.getInstructions().size();
+        impl.addInstruction(new BuilderInstruction11x(Opcode.MOVE_EXCEPTION, 0));
+        int after = impl.getInstructions().size();
+        if (refresh) {
+            impl.addInstruction(new BuilderInstruction22c(Opcode.IGET_OBJECT, 3, 2, TRACKER1_THIS));
+            impl.addInstruction(new BuilderInstruction21c(Opcode.NEW_INSTANCE, 0, BUNDLE_TYPE));
+            impl.addInstruction(new BuilderInstruction35c(Opcode.INVOKE_DIRECT,
+                    1, 0, 0, 0, 0, 0, BUNDLE_INIT));
+            impl.addInstruction(new BuilderInstruction11n(Opcode.CONST_4, 1, refreshType));
+            impl.addInstruction(new BuilderInstruction35c(Opcode.INVOKE_STATIC,
+                    3, 3, 1, 0, 0, 0, ACCESS_REFRESH));
+        }
+        impl.addInstruction(new BuilderInstruction10x(Opcode.RETURN_VOID));
+
+        Label keep = impl.newLabelForIndex(2);
+        Label skipPut = impl.newLabelForIndex(tryEnd);
+        Label afterLabel = impl.newLabelForIndex(after);
+        impl.replaceInstruction(0, new BuilderInstruction21t(Opcode.IF_EQZ, 3, keep));
+        impl.replaceInstruction(ifNull, new BuilderInstruction21t(Opcode.IF_EQZ, 1, skipPut));
+        impl.replaceInstruction(gotoAfter, new BuilderInstruction10t(Opcode.GOTO, afterLabel));
+        impl.addCatch("Ljava/lang/Throwable;", impl.newLabelForIndex(2), skipPut,
+                impl.newLabelForIndex(catchAt));
+        return withCode(m, impl);
+    }
+
+    private static Method rewriteDisplayRemoved(Method m) throws IOException {
+        requireImpl(m);
+        MutableMethodImplementation impl = new MutableMethodImplementation(4);
+        impl.addInstruction(new BuilderInstruction11n(Opcode.CONST_4, 0, 0));
+        impl.addInstruction(new BuilderInstruction10x(Opcode.RETURN_VOID));
+        impl.addInstruction(new BuilderInstruction22c(Opcode.IGET_OBJECT, 0, 2, TRACKER1_THIS));
+        impl.addInstruction(new BuilderInstruction35c(Opcode.INVOKE_STATIC,
+                1, 0, 0, 0, 0, 0, ACCESS_DISPLAYS));
+        impl.addInstruction(new BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0));
+        impl.addInstruction(new BuilderInstruction35c(Opcode.INVOKE_VIRTUAL,
+                2, 0, 3, 0, 0, 0, SPARSE_REMOVE_REF));
+        impl.addInstruction(new BuilderInstruction22c(Opcode.IGET_OBJECT, 3, 2, TRACKER1_THIS));
+        impl.addInstruction(new BuilderInstruction21c(Opcode.NEW_INSTANCE, 0, BUNDLE_TYPE));
+        impl.addInstruction(new BuilderInstruction35c(Opcode.INVOKE_DIRECT,
+                1, 0, 0, 0, 0, 0, BUNDLE_INIT));
+        impl.addInstruction(new BuilderInstruction11n(Opcode.CONST_4, 1, 3));
+        impl.addInstruction(new BuilderInstruction35c(Opcode.INVOKE_STATIC,
+                3, 3, 1, 0, 0, 0, ACCESS_REFRESH));
+        impl.addInstruction(new BuilderInstruction10x(Opcode.RETURN_VOID));
+        Label keep = impl.newLabelForIndex(2);
+        impl.replaceInstruction(0, new BuilderInstruction21t(Opcode.IF_EQZ, 3, keep));
+        return withCode(m, impl);
+    }
+
+    private static boolean invokes(BuilderInstruction insn, String definingClass, String name) {
+        if (!(insn instanceof ReferenceInstruction)) return false;
+        com.android.tools.smali.dexlib2.iface.reference.Reference ref =
+                ((ReferenceInstruction) insn).getReference();
+        if (!(ref instanceof MethodReference)) return false;
+        MethodReference method = (MethodReference) ref;
+        return definingClass.equals(method.getDefiningClass()) && name.equals(method.getName());
     }
 
     private static void requireImpl(Method m) throws IOException {

@@ -140,6 +140,8 @@ public final class SettingsSearch {
                 R.id.steeringClimate, "режим назначенных действий кнопки руля"));
         l.add(e(1, R.string.media_bridge_title, R.string.car_tab_buttons, "buttons",
                 R.id.steeringMediaBridge, "медиамост медиа кнопки руля плеер"));
+        l.add(e(1, R.string.media_door_switch, R.string.car_tab_buttons, "buttons",
+                R.id.steeringPauseDoor, "пауза дверь водителя музыка"));
         l.add(e(1, R.string.steering_hide_mic_toast_title, R.string.car_tab_buttons, "buttons",
                 R.id.steeringHideMicToast, "сообщение микрофон кнопка руля"));
         l.add(e(1, R.string.steering_assignments, R.string.car_tab_buttons, "buttons",
@@ -232,6 +234,12 @@ public final class SettingsSearch {
                 "appearance", R.id.switchScenarios, "вкладка сценарии меню"));
         l.add(e(2, R.string.widgets_stock_cards_title, R.string.interface_tab_appearance,
                 "appearance", R.id.widgetStockCardsHide, "карточки flyme auto скрыть вернуть"));
+        l.add(e(2, R.string.nav_embed_title, R.string.interface_tab_appearance,
+                "appearance", R.id.switchNavEmbed, "навигатор рабочий стол встроенный"));
+        l.add(e(2, R.string.phone_mirror_enable, R.string.interface_tab_appearance,
+                "appearance", R.id.switchPhoneMirror, "телефон уведомления wifi"));
+        l.add(e(2, R.string.phone_clipboard, R.string.interface_tab_appearance,
+                "appearance", R.id.switchPhoneClipboard, "буфер обмена телефон"));
         l.add(e(2, R.string.profiles_create, R.string.interface_tab_profiles, "profiles",
                 R.id.profilesCreate, "сохранить профиль создать"));
         l.add(e(2, R.string.profiles_active_title, R.string.interface_tab_profiles, "profiles",
@@ -274,6 +282,8 @@ public final class SettingsSearch {
                 "приложения установка apk"));
         l.add(e(5, R.string.apps_install_usb, 0, null, R.id.appsUsb,
                 "установить приложения usb флешка"));
+        l.add(e(5, R.string.apps_optimize, 0, null, R.id.appsOptimize,
+                "оптимизация ускорение предкомпиляция"));
         l.add(e(5, R.string.apps_install_qr, 0, null, R.id.appsQr,
                 "установить приложения qr"));
 

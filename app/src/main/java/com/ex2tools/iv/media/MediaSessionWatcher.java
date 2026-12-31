@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -73,6 +74,7 @@ public final class MediaSessionWatcher {
     private static volatile Handler handler;
     private static volatile Context appContext;
     private static Runnable onChange;
+    private static final CopyOnWriteArrayList<Runnable> listeners = new CopyOnWriteArrayList<>();
     private static String lastSessions;
     private static String lastChosen;
     private static boolean started;
@@ -98,7 +100,7 @@ public final class MediaSessionWatcher {
 
     public static void start(Context c, Runnable listener) {
         synchronized (LOCK) {
-            onChange = listener;
+            if (listener != null) onChange = listener;
             if (started) {
                 refresh();
                 return;
@@ -127,6 +129,7 @@ public final class MediaSessionWatcher {
         synchronized (LOCK) {
             started = false;
             onChange = null;
+            listeners.clear();
             EcarxMediaCenterClient.stop();
             Handler h = handler;
             if (h != null) h.removeCallbacks(ticker);
@@ -162,6 +165,14 @@ public final class MediaSessionWatcher {
 
     public static boolean isStarted() {
         return started;
+    }
+
+    public static void addListener(Runnable listener) {
+        if (listener != null && !listeners.contains(listener)) listeners.add(listener);
+    }
+
+    public static void removeListener(Runnable listener) {
+        listeners.remove(listener);
     }
 
     public static void togglePlayPause() {
@@ -743,6 +754,18 @@ public final class MediaSessionWatcher {
     private static void notifyChange() {
         Runnable listener = onChange;
         if (listener != null) listener.run();
+        for (Runnable extra : listeners) {
+            try {
+                extra.run();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    public static boolean isRadioPackage(String packageName) {
+        if (packageName == null) return false;
+        return "com.flyme.auto.localmusic.radio".equals(packageName)
+                || "com.geely.radio".equals(packageName);
     }
 
     private static String text(MediaMetadata meta, String key) {

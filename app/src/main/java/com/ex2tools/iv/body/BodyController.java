@@ -75,6 +75,25 @@ public final class BodyController {
         return submitInt(CarProps.DAY_NIGHT_SETTING, 0, value);
     }
 
+    public enum DoorMoveResult { SENT, NOT_PARKED, UNAVAILABLE, REJECTED }
+
+    /**
+     * Капот/багажник через DOOR_MOVE. Только в P и на нулевой скорости.
+     */
+    public DoorMoveResult requestParkedDoorMove(Context context, int area, boolean open) {
+        if (!gateway.ensure(context)) return DoorMoveResult.UNAVAILABLE;
+        Boolean parked = parkSelected();
+        Number speed = availableValue(CarProps.PERF_VEHICLE_SPEED);
+        if (parked == null || speed == null || !Float.isFinite(speed.floatValue())) {
+            return DoorMoveResult.UNAVAILABLE;
+        }
+        if (!parked || speed.floatValue() != 0f) return DoorMoveResult.NOT_PARKED;
+        if (submitInt(CarProps.DOOR_MOVE, area, open ? 1 : -1).ok()) return DoorMoveResult.SENT;
+        boolean sent = dispatcher.submit(new CommandDispatcher.Command(
+                CarProps.DOOR_MOVE, area, PropertySpec.Type.BOOLEAN, open), false).ok();
+        return sent ? DoorMoveResult.SENT : DoorMoveResult.REJECTED;
+    }
+
     private Boolean wiperServicePosition() {
         CarPropertyValue<?> value = availableProperty(CarProps.WIPER_SERVICE_POSITION);
         return value == null ? null : decodeWiperServicePosition(value.getValue());

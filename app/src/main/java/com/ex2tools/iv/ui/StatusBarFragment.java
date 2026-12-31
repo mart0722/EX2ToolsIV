@@ -34,6 +34,7 @@ import com.ex2tools.iv.plugin.SystemUiPluginInstaller;
 import com.ex2tools.iv.status.StatusDateSetting;
 import com.ex2tools.iv.status.StatusDockSetting;
 import com.ex2tools.iv.status.StatusIconService;
+import com.ex2tools.iv.status.WifiAutoBoot;
 import com.ex2tools.iv.status.StatusPreviewHelper;
 
 import java.util.ArrayList;
@@ -182,6 +183,7 @@ public final class StatusBarFragment extends Fragment {
             Context ctx = requireContext();
             Prefs.setWifiAutoOnBoot(ctx, checked);
             StatusIconService.sync(ctx);
+            WifiAutoBoot.sync(ctx);
         });
         bind(rowBattery, "status_battery_enabled", "battery");
         switchBatteryTenths.setOnCheckedChangeListener((button, checked) -> {
@@ -582,7 +584,9 @@ public final class StatusBarFragment extends Fragment {
                 } else {
                     StatusDateSetting.apply(app, false);
                     boolean needed = Prefs.statusDockEnabled(app)
-                            || Prefs.statusAny(app) || Prefs.hideUsbIcon(app);
+                            || Prefs.statusAny(app) || Prefs.hideUsbIcon(app)
+                            || Prefs.hvacDigital(app)
+                            || com.ex2tools.iv.home.HomeConfig.navEmbedWanted(app);
                     ok = needed || SystemUiPluginInstaller.restore(app);
                     if (!ok) StatusDateSetting.apply(app, true);
                 }

@@ -39,6 +39,7 @@ public final class NotificationHelper {
     public static final int ID_ENGINE = 2124;
     public static final int ID_SPLIT = 2125;
     public static final int ID_WEBUI = 2126;
+    public static final int ID_MEDIA_CONTROL = 2128;
 
     private NotificationHelper() {
     }

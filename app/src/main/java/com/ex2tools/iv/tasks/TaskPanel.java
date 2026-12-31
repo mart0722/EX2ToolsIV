@@ -31,6 +31,7 @@ public final class TaskPanel {
     private final Context context;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Dialog dialog;
+    private TaskAppsPickerDialog picker;
     private TaskListAdapter adapter;
     private TextView summary;
     private TextView empty;
@@ -39,6 +40,7 @@ public final class TaskPanel {
     private MaterialSwitch musicSwitch;
     private MaterialButton closeAllButton;
     private boolean loadingFlag;
+    private boolean reloadQueued;
     private boolean binding;
     private long lastAvail;
     private long lastTotal;
@@ -105,6 +107,9 @@ public final class TaskPanel {
             Toast.makeText(context, R.string.task_music_applying, Toast.LENGTH_SHORT).show();
         });
 
+        ImageButton add = dialog.findViewById(R.id.taskAdd);
+        FlymePress.bind(add);
+        add.setOnClickListener(v -> openAddApps());
         ImageButton refresh = dialog.findViewById(R.id.taskRefresh);
         refresh.setOnClickListener(v -> load());
         ImageButton close = dialog.findViewById(R.id.taskDialogClose);
@@ -114,6 +119,10 @@ public final class TaskPanel {
         done.setOnClickListener(v -> dismiss());
         closeAllButton.setOnClickListener(v -> closeAll());
         dialog.setOnDismissListener(d -> {
+            if (picker != null) {
+                picker.dismiss();
+                picker = null;
+            }
             dialog = null;
             adapter = null;
         });
@@ -122,14 +131,26 @@ public final class TaskPanel {
     }
 
     public void dismiss() {
+        if (picker != null) {
+            picker.dismiss();
+            picker = null;
+        }
         if (dialog != null) {
             dialog.dismiss();
             dialog = null;
         }
     }
 
+    private void openAddApps() {
+        if (picker != null && picker.isShowing()) return;
+        picker = TaskAppsPickerDialog.show(context, this::load);
+    }
+
     private void load() {
-        if (loadingFlag) return;
+        if (loadingFlag) {
+            reloadQueued = true;
+            return;
+        }
         loadingFlag = true;
         if (loading != null) loading.setVisibility(View.VISIBLE);
         if (empty != null) empty.setVisibility(View.GONE);
@@ -147,6 +168,10 @@ public final class TaskPanel {
                     empty.setVisibility(tasks.isEmpty() ? View.VISIBLE : View.GONE);
                 }
                 updateSummary();
+                if (reloadQueued) {
+                    reloadQueued = false;
+                    load();
+                }
             });
         }, "ex2-tasks-load").start();
     }

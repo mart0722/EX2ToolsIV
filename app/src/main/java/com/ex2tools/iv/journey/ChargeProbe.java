@@ -65,10 +65,7 @@ public final class ChargeProbe {
         } catch (Throwable ignored) {
         }
         try {
-            Integer gear = integer(g, CarProps.GEAR, 0);
-            Integer vendorGear = integer(g, CarProps.GEAR_SELECTION_VENDOR, 0);
-            s.parked = (gear != null && gear == CarProps.GEAR_PARK)
-                    || (vendorGear != null && vendorGear == CarProps.GEAR_SELECTION_VENDOR_PARK);
+            s.parked = parked(g);
         } catch (Throwable ignored) {
         }
         try {
@@ -156,10 +153,40 @@ public final class ChargeProbe {
         return null;
     }
 
-    private static Integer integer(VhalGateway g, int id, int area) {
+    /**
+     * Стоянка по тем же правилам, что и BodyController: адаптер EX2 может
+     * вернуть GEAR_SELECTION уже как Android GEAR_PARK=4, а сырое значение
+     * парковки у вендора равно 1.
+     */
+    private static boolean parked(VhalGateway g) {
+        CarPropertyValue<?> vendor = available(g, CarProps.GEAR_SELECTION_VENDOR, 0);
+        if (vendor != null && vendor.getValue() instanceof Integer gear) {
+            int park = vendor.getPropertyId() == CarProps.GEAR
+                    ? CarProps.GEAR_PARK : CarProps.GEAR_SELECTION_VENDOR_PARK;
+            return gear == park;
+        }
+        Integer standard = integer(g, CarProps.GEAR, 0);
+        return standard != null && standard == CarProps.GEAR_PARK;
+    }
+
+    private static CarPropertyValue<?> available(VhalGateway g, int id, int area) {
         try {
-            int v = g.readInt(id, area);
-            return v == Integer.MIN_VALUE ? null : v;
+            CarPropertyValue<?> v = g.readValue(id, area);
+            if (v == null || v.getStatus() != CarPropertyValue.STATUS_AVAILABLE) return null;
+            return v;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static Integer integer(VhalGateway g, int id, int area) {
+        CarPropertyValue<?> v = available(g, id, area);
+        if (v != null && v.getValue() instanceof Number number) {
+            return number.intValue();
+        }
+        try {
+            int raw = g.readInt(id, area);
+            return raw == Integer.MIN_VALUE ? null : raw;
         } catch (Throwable ignored) {
             return null;
         }

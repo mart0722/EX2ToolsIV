@@ -75,7 +75,7 @@ public final class WidgetUpdateService extends Service {
     private final ExecutorService actionExecutor = Executors.newSingleThreadExecutor();
     private final AtomicBoolean busy = new AtomicBoolean(false);
     private final ConcurrentLinkedQueue<String> pendingActions = new ConcurrentLinkedQueue<>();
-    private final VehicleState.Listener stateListener = this::requestUpdate;
+    private Object stateListener;
     private long lastTemperatureActionAt;
     private long lastFanActionAt;
     private volatile boolean updatePending;
@@ -212,8 +212,15 @@ public final class WidgetUpdateService extends Service {
     public void onCreate() {
         super.onCreate();
         startForeground(NotificationHelper.ID_WIDGETS, NotificationHelper.widgets(this));
-        WidgetsCommon.subscribeAll(this);
-        VehicleState.get().addListener(stateListener);
+        try {
+            WidgetsCommon.subscribeAll(this);
+            if (stateListener == null) {
+                stateListener = (VehicleState.Listener) this::requestUpdate;
+            }
+            VehicleState.get().addListener((VehicleState.Listener) stateListener);
+        } catch (Throwable t) {
+            LogStore.add(this, "widgets: vehicle state unavailable: " + t);
+        }
         try {
             IntentFilter wakeFilter = new IntentFilter();
             wakeFilter.addAction(Intent.ACTION_SCREEN_ON);
@@ -248,7 +255,12 @@ public final class WidgetUpdateService extends Service {
         while (true) {
             String action = pendingActions.peek();
             if (action == null) return;
-            boolean carReady = VehicleState.get().ensure(this);
+            boolean carReady = false;
+            try {
+                carReady = VehicleState.get().ensure(this);
+            } catch (Throwable t) {
+                LogStore.add(this, "widgets: vehicle ensure failed: " + t);
+            }
             if (!carReady) {
                 long now = android.os.SystemClock.elapsedRealtime();
                 if (actionNotReadySince == 0L) actionNotReadySince = now;
@@ -301,8 +313,12 @@ public final class WidgetUpdateService extends Service {
 
     private void updateAll() {
         int startId = lastStartId;
-        VehicleState state = VehicleState.get();
-        state.ensure(this);
+        try {
+            VehicleState state = VehicleState.get();
+            state.ensure(this);
+        } catch (Throwable t) {
+            LogStore.add(this, "widgets: vehicle ensure failed: " + t);
+        }
 
         // Обогрев руля: подтвердить или повторить отложенный запрос (нужен D).
         if (WidgetsCommon.wheelHeatPending(this)) {
@@ -730,7 +746,12 @@ public final class WidgetUpdateService extends Service {
             }
             wakeReceiverRegistered = false;
         }
-        VehicleState.get().removeListener(stateListener);
+        try {
+            if (stateListener != null) {
+                VehicleState.get().removeListener((VehicleState.Listener) stateListener);
+            }
+        } catch (Throwable ignored) {
+        }
         handler.removeCallbacks(speedTick);
         handler.removeCallbacks(wakeRefresh);
         handler.removeCallbacksAndMessages(null);

@@ -38,6 +38,8 @@ public final class BootReceiver extends BroadcastReceiver {
 
         com.ex2tools.iv.voice.SteeringKeysService.sync(context);
         DriveRegenWatchService.sync(context);
+        com.ex2tools.iv.media.MediaControlService.sync(context);
+        com.ex2tools.iv.phone.PhoneMirrorService.sync(context);
         com.ex2tools.iv.service.CabinClimateService.sync(context);
         com.ex2tools.iv.sensor.CabinSensor.get(context).onWake("boot");
         com.ex2tools.iv.engine.EngineSoundService.sync(context);
@@ -48,8 +50,16 @@ public final class BootReceiver extends BroadcastReceiver {
         com.ex2tools.iv.status.StatusDateSetting.sync(context);
         com.ex2tools.iv.status.StatusDockSetting.sync(context);
         com.ex2tools.iv.status.StatusOrderSetting.sync(context);
-        StatusIconService.sync(context);
-        com.ex2tools.iv.journey.JourneyService.sync(context);
+        try {
+            StatusIconService.sync(context);
+        } catch (Throwable t) {
+            LogStore.add(context, "status icons sync failed: " + t);
+        }
+        try {
+            com.ex2tools.iv.journey.JourneyService.sync(context);
+        } catch (Throwable t) {
+            LogStore.add(context, "journey sync failed: " + t);
+        }
         ScreenshotButtonService.sync(context);
         com.ex2tools.iv.tasks.TaskManagerButtonService.sync(context);
         if (userUnlocked) {

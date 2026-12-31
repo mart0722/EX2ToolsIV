@@ -25,6 +25,8 @@ public final class InstallResultReceiver extends BroadcastReceiver {
         boolean restoreSteering = SteeringPatch.RESTORE.equals(mode);
         boolean steering = SteeringPatch.PACKAGE.equals(pkg)
                 && (restoreSteering || SteeringPatch.INSTALL.equals(mode));
+        boolean connadaptor = ConnAdaptorPatch.PACKAGE.equals(pkg)
+                && ConnAdaptorPatch.RESTORE.equals(mode);
         LogStore.add(c, "installer " + mode + " " + pkg + " status=" + status
                 + (message == null ? "" : " " + message));
 
@@ -39,13 +41,13 @@ public final class InstallResultReceiver extends BroadcastReceiver {
                     LogStore.add(c, "installer confirm start failed: " + t);
                 }
             }
-            if (steering) {
+            if (steering || connadaptor) {
                 int sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1);
                 if (sessionId >= 0) {
                     try {
                         c.getPackageManager().getPackageInstaller().abandonSession(sessionId);
                     } catch (RuntimeException e) {
-                        LogStore.add(c, "steering installer abandon: " + e);
+                        LogStore.add(c, "installer abandon: " + e);
                     }
                 }
             }
@@ -53,17 +55,28 @@ public final class InstallResultReceiver extends BroadcastReceiver {
 
         boolean ok = status == PackageInstaller.STATUS_SUCCESS;
         if (steering) {
-            int feedback = R.string.steering_patch_failed;
             if (ok) {
+                SteeringPatch.takeFailure();
                 if (restoreSteering) {
                     Prefs.setSteeringClimate(c, false);
                     SteeringKeysService.sync(c);
                 }
-                feedback = SteeringKeysService.startKeyServer(c)
+                int feedback = SteeringKeysService.startKeyServer(c)
                         ? (restoreSteering ? R.string.steering_patch_restored : R.string.steering_patch_installed)
                         : R.string.steering_patch_restart_failed;
+                Toast.makeText(c, feedback, Toast.LENGTH_LONG).show();
+            } else {
+                String reason = SteeringPatch.describeInstallFailure(c, status, message);
+                SteeringPatch.rememberFailure(reason);
+                Toast.makeText(c, reason, Toast.LENGTH_LONG).show();
             }
-            Toast.makeText(c, feedback, Toast.LENGTH_LONG).show();
+            AppsRepository.broadcastRefresh(c);
+            return;
+        }
+        if (connadaptor) {
+            if (ok) {
+                com.ex2tools.iv.service.MicToastSuppressor.apply(c);
+            }
             AppsRepository.broadcastRefresh(c);
             return;
         }

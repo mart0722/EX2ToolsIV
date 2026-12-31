@@ -44,6 +44,7 @@ public final class TripStore {
         double v = Double.isFinite(value)
                 ? Math.max(0.0, Math.min(JourneyMath.MAX_PRICE, value)) : 0.0;
         settings(c).edit().putFloat("byn_per_kwh", (float) JourneyMath.round(v, 2)).apply();
+        notifyPhone(c);
     }
 
     public static boolean record(Context c) {
@@ -51,7 +52,7 @@ public final class TripStore {
     }
 
     public static void setRecord(Context c, boolean value) {
-        settings(c).edit().putBoolean("record", value).apply();
+        settings(c).edit().putBoolean("record", value).commit();
     }
 
     public static boolean saveRoutes(Context c) {
@@ -93,8 +94,9 @@ public final class TripStore {
             long id = JourneyMath.optLong(item, "startMs", 0L);
             if (id > 0L) keep.add(id);
         }
-        journal(c).edit().putString("trips", out.toString()).apply();
+        journal(c).edit().putString("trips", out.toString()).commit();
         TrackStorage.keepOnly(c, keep);
+        notifyPhone(c);
     }
 
     public static synchronized void addCharge(Context c, JSONObject charge) {
@@ -130,7 +132,8 @@ public final class TripStore {
             }
             ed.remove(KEY_PENDING_PRICE);
         }
-        ed.apply();
+        ed.commit();
+        notifyPhone(c);
     }
 
     /** Сумма (BYN) для старой записи; оставлено для совместимости. */
@@ -161,6 +164,7 @@ public final class TripStore {
         JSONObject first = arr.optJSONObject(0);
         if (first != null) ed.putString("last_charge", first.toString());
         ed.apply();
+        notifyPhone(c);
         return true;
     }
 
@@ -258,6 +262,7 @@ public final class TripStore {
             }
         }
         ed.apply();
+        notifyPhone(c);
         return true;
     }
 
@@ -278,16 +283,26 @@ public final class TripStore {
         SharedPreferences.Editor ed = journal(c).edit().putString("charges", out.toString());
         if (out.length() == 0) ed.remove("last_charge");
         ed.apply();
+        notifyPhone(c);
         return true;
     }
 
     public static synchronized void clearTrips(Context c) {
         journal(c).edit().putString("trips", "[]").apply();
         TrackStorage.deleteAll(c);
+        notifyPhone(c);
     }
 
     public static synchronized void clearCharges(Context c) {
         journal(c).edit().putString("charges", "[]").remove("last_charge").apply();
+        notifyPhone(c);
+    }
+
+    private static void notifyPhone(Context c) {
+        try {
+            com.ex2tools.iv.phone.PhoneMirrorService.pushJournal(c);
+        } catch (Throwable ignored) {
+        }
     }
 
     /** "nowMs;soc;odo"; NaN сохраняется как "NaN". */

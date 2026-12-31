@@ -70,11 +70,19 @@ public final class TaskListAdapter extends RecyclerView.Adapter<TaskListAdapter.
         TaskEntry entry = items.get(position);
         Context c = holder.itemView.getContext();
         holder.name.setText(entry.label);
-        holder.pkg.setText(metadata(entry));
+        holder.pkg.setText(metadata(c, entry));
         if (entry.icon != null) holder.icon.setImageDrawable(entry.icon);
         else holder.icon.setImageResource(R.drawable.ic_service);
 
-        holder.badge.setVisibility(entry.locked ? View.VISIBLE : View.GONE);
+        if (entry.locked) {
+            holder.badge.setVisibility(View.VISIBLE);
+            holder.badge.setText(R.string.task_badge_locked);
+        } else if (entry.custom) {
+            holder.badge.setVisibility(View.VISIBLE);
+            holder.badge.setText(R.string.task_badge_custom);
+        } else {
+            holder.badge.setVisibility(View.GONE);
+        }
         holder.lock.setImageResource(R.drawable.ic_lock);
         holder.lock.setColorFilter(ContextCompat.getColor(c,
                 entry.locked ? R.color.cyan : R.color.text_dim));
@@ -93,10 +101,18 @@ public final class TaskListAdapter extends RecyclerView.Adapter<TaskListAdapter.
         return items.size();
     }
 
-    private static String metadata(TaskEntry entry) {
-        if (entry.memKb <= 0) return entry.packageName;
-        long mb = Math.max(1L, Math.round(entry.memKb / 1024.0));
-        return entry.packageName + "  ·  " + String.format(Locale.US, "%d МБ", mb);
+    private static String metadata(Context c, TaskEntry entry) {
+        StringBuilder text = new StringBuilder(entry.packageName);
+        if (entry.memKb > 0) {
+            long mb = Math.max(1L, Math.round(entry.memKb / 1024.0));
+            text.append("  ·  ").append(String.format(Locale.US, "%d МБ", mb));
+        } else if (entry.custom && entry.pid <= 0) {
+            text.append("  ·  ").append(c.getString(R.string.task_not_running));
+        }
+        if (entry.custom) {
+            text.append("  ·  ").append(c.getString(R.string.task_badge_custom));
+        }
+        return text.toString();
     }
 
     static final class VH extends RecyclerView.ViewHolder {

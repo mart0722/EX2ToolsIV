@@ -33,26 +33,39 @@ public final class Tasks {
     public static List<TaskEntry> load(Context c) {
         List<TaskEntry> out = new ArrayList<>();
         ActivityManager am = (ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
-        if (am == null) return out;
-
         PackageManager pm = c.getPackageManager();
         String launcher = launcherPackage(pm);
         Set<String> locked = Prefs.lockedApps(c);
-        Map<String, Integer> recent = recentTaskIds(c, am);
-        Map<String, Integer> running = runningProcesses(c, am, pm);
-        Map<Integer, Long> memory = memoryByPid(am, running.values());
+        Map<String, Integer> recent = am == null
+                ? new LinkedHashMap<>() : recentTaskIds(c, am);
+        Map<String, Integer> running = am == null
+                ? new LinkedHashMap<>() : runningProcesses(c, am, pm);
+        Map<Integer, Long> memory = am == null
+                ? new HashMap<>() : memoryByPid(am, running.values());
 
         Map<String, TaskEntry> byPackage = new LinkedHashMap<>();
         for (Map.Entry<String, Integer> item : running.entrySet()) {
             int pid = item.getValue();
             addPackage(c, pm, byPackage, item.getKey(),
                     recent.getOrDefault(item.getKey(), -1), pid,
-                    memory.getOrDefault(pid, 0L), locked, launcher);
+                    memory.getOrDefault(pid, 0L), locked, launcher, false);
         }
         for (Map.Entry<String, Integer> item : recent.entrySet()) {
             String pkg = item.getKey();
             if (byPackage.containsKey(pkg)) continue;
-            addPackage(c, pm, byPackage, pkg, item.getValue(), -1, 0L, locked, launcher);
+            addPackage(c, pm, byPackage, pkg, item.getValue(), -1, 0L, locked, launcher, false);
+        }
+        Set<String> custom = Prefs.taskCustomApps(c);
+        for (String pkg : custom) {
+            TaskEntry existing = byPackage.get(pkg);
+            if (existing != null) {
+                existing.custom = true;
+                continue;
+            }
+            int taskId = recent.getOrDefault(pkg, -1);
+            int pid = running.getOrDefault(pkg, -1);
+            long mem = pid > 0 ? memory.getOrDefault(pid, 0L) : 0L;
+            addPackage(c, pm, byPackage, pkg, taskId, pid, mem, locked, launcher, true);
         }
 
         out.addAll(byPackage.values());
@@ -254,15 +267,25 @@ public final class Tasks {
         return out;
     }
 
+    public static boolean canAdd(Context c, String pkg) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        if (pkg.equals(c.getPackageName())) return false;
+        String launcher = launcherPackage(c.getPackageManager());
+        if (pkg.equals(launcher)) return false;
+        return !ServiceModeManager.isEssential(c, pkg);
+    }
+
     private static void addPackage(Context c, PackageManager pm,
                                    Map<String, TaskEntry> out, String pkg,
                                    int taskId, int pid, long memKb,
-                                   Set<String> locked, String launcher) {
+                                   Set<String> locked, String launcher, boolean custom) {
         if (pkg == null || pkg.isEmpty()) return;
         if (pkg.equals(c.getPackageName())) return;
         if (pkg.equals(launcher)) return;
-        if (pkg.startsWith("com.flyme.")) return;
         if (ServiceModeManager.isEssential(c, pkg)) return;
+        if (!custom) {
+            if (pkg.startsWith("com.flyme.")) return;
+        }
 
         ApplicationInfo info;
         try {
@@ -270,7 +293,7 @@ public final class Tasks {
         } catch (Throwable ignored) {
             return;
         }
-        if ((info.flags & (ApplicationInfo.FLAG_SYSTEM
+        if (!custom && (info.flags & (ApplicationInfo.FLAG_SYSTEM
                 | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0) {
             return;
         }
@@ -282,8 +305,10 @@ public final class Tasks {
             icon = info.loadIcon(pm);
         } catch (Throwable ignored) {
         }
-        out.put(pkg, new TaskEntry(taskId, pkg, label, icon,
-                locked.contains(pkg), pid, memKb));
+        TaskEntry entry = new TaskEntry(taskId, pkg, label, icon,
+                locked.contains(pkg), pid, memKb);
+        entry.custom = custom;
+        out.put(pkg, entry);
     }
 
     private static boolean isSafePackageName(String pkg) {

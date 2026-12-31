@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat;
 import com.ex2tools.iv.LogStore;
 import com.ex2tools.iv.Prefs;
 import com.ex2tools.iv.car.LegacyPluginCleanup;
+import com.ex2tools.iv.home.HomeConfig;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -77,7 +78,7 @@ public final class SystemUiPluginInstaller {
     public static boolean isNeeded(Context c) {
         return Prefs.statusDate(c) || Prefs.statusDockEnabled(c)
                 || Prefs.statusAny(c) || Prefs.hideUsbIcon(c)
-                || Prefs.hvacDigital(c);
+                || Prefs.hvacDigital(c) || HomeConfig.navEmbedWanted(c);
     }
 
     private static boolean hasUpdatedFlag(Context c) {
@@ -284,13 +285,19 @@ public final class SystemUiPluginInstaller {
     }
 
     public static boolean restore(Context c) {
+        // Старый bind-mount vdsafe снимаем по возможности: runtime-откат
+        // должен работать и без shell, как у даты/дока.
+        LegacyPluginCleanup.removeBindMounts(c);
         PluginState state = PluginState.detect(c);
         if (state.isForeign()) {
             lastMessage = "foreign plugin left intact";
             LogStore.add(c, "sysui plugin: restore skipped, foreign plugin (" + state.describe(c) + ")");
             return true;
         }
-        if (!hasRuntimePatch(c)) return true;
+        if (!hasRuntimePatch(c)) {
+            lastMessage = "restored";
+            return true;
+        }
         boolean ok = uninstallUpdate(c);
         if (ok) scheduleSystemUiRestart(c, "restore");
         lastMessage = ok ? "restored" : "restore failed";
@@ -465,4 +472,6 @@ public final class SystemUiPluginInstaller {
      * на пробуждении вызывают ребут ГУ через вендорский SystemUIHeartbeat.
      * Плагин применяется только по явному действию пользователя в настройках.
      */
+    public static void scheduleBootRetries(Context context) {
+    }
 }

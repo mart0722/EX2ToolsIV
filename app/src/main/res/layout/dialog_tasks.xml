@@ -41,9 +41,20 @@
         </LinearLayout>
 
         <ImageButton
+            android:id="@+id/taskAdd"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/task_add"
+            android:padding="10dp"
+            android:src="@drawable/ic_add"
+            android:tint="@color/cyan" />
+
+        <ImageButton
             android:id="@+id/taskRefresh"
             android:layout_width="44dp"
             android:layout_height="44dp"
+            android:layout_marginStart="4dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/task_refresh"
             android:padding="10dp"
@@ -146,7 +157,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
-            android:text="@string/task_none"
+            android:text="@string/task_none_hint"
             android:textSize="17sp"
             android:visibility="gone" />
     </FrameLayout>

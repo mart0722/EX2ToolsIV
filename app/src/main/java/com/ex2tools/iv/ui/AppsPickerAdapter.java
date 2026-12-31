@@ -37,6 +37,7 @@ public final class AppsPickerAdapter extends RecyclerView.Adapter<AppsPickerAdap
     private final Listener listener;
     private final int maxSelected;
     private String query = "";
+    private boolean single;
 
     public AppsPickerAdapter(LinkedHashSet<String> selected, Listener listener) {
         this(selected, listener, MAX_SELECTED);
@@ -46,6 +47,10 @@ public final class AppsPickerAdapter extends RecyclerView.Adapter<AppsPickerAdap
         this.selected = selected;
         this.listener = listener;
         this.maxSelected = maxSelected;
+    }
+
+    public void setSingle(boolean single) {
+        this.single = single;
     }
 
     public void setItems(List<InstalledApp> list) {
@@ -103,6 +108,14 @@ public final class AppsPickerAdapter extends RecyclerView.Adapter<AppsPickerAdap
     private void toggle(int position, InstalledApp app) {
         if (position == RecyclerView.NO_POSITION) return;
         String pkg = app.packageName;
+        if (single) {
+            boolean was = selected.contains(pkg);
+            selected.clear();
+            if (!was) selected.add(pkg);
+            notifyDataSetChanged();
+            if (listener != null) listener.onSelectionChanged(selected.size());
+            return;
+        }
         if (selected.contains(pkg)) {
             selected.remove(pkg);
         } else {

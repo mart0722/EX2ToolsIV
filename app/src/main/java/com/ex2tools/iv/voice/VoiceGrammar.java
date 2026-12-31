@@ -46,7 +46,7 @@ public final class VoiceGrammar {
         title.append("поставь температуру. включи вентилятор. направление обдува. рециркуляция. кондиционер. ");
         title.append("открой навигатор. открой музыку. открой радио. закрой приложение. ");
         title.append("громкость. яркость. ночной режим. режим эко. комфорт. спорт. рекуперация. ");
-        title.append("открой окна. закрой окна. охлади салон. прогрей салон. ");
+        title.append("открой окна. закрой окна. охлади салон. прогрей салон. открой капот. ");
         // User custom phrases (limit to avoid drowning the 32-phrase tinyasr context budget).
         try {
             int added = 0;

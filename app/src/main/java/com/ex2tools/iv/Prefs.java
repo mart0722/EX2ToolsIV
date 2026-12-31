@@ -47,6 +47,18 @@ public final class Prefs {
         get(c).edit().putBoolean("hide_mic_toast", enabled).apply();
     }
 
+    /** Старый тумблер APK-патча ConnAdaptor → гитхабовский hide_mic_toast. */
+    public static void migrateConnAdaptorSilence(Context c) {
+        android.content.SharedPreferences prefs = get(c);
+        if (!prefs.contains("connadaptor_silence")) return;
+        boolean legacy = prefs.getBoolean("connadaptor_silence", false);
+        android.content.SharedPreferences.Editor edit = prefs.edit().remove("connadaptor_silence");
+        if (legacy && !prefs.contains("hide_mic_toast")) {
+            edit.putBoolean("hide_mic_toast", true);
+        }
+        edit.apply();
+    }
+
     /** Experimental: try to hide the stock FlymeAuto USB status icon. */
     public static boolean hideUsbIcon(Context c) {
         return get(c).getBoolean("hide_usb_icon", false);
@@ -669,6 +681,14 @@ public final class Prefs {
 
     public static void setLockedApps(Context c, Set<String> value) {
         get(c).edit().putString("locked_apps", writeSet(value)).apply();
+    }
+
+    public static Set<String> taskCustomApps(Context c) {
+        return readSet(get(c).getString("task_custom_apps", "[]"));
+    }
+
+    public static void setTaskCustomApps(Context c, Set<String> value) {
+        get(c).edit().putString("task_custom_apps", writeSet(value)).apply();
     }
 
     public static boolean hideSelf(Context c) {
@@ -1877,6 +1897,65 @@ public final class Prefs {
         } catch (Throwable ignored) {
         }
         return o.toString();
+    }
+
+    public static boolean pauseOnDriverDoor(Context c) {
+        return get(c).getBoolean("pause_on_driver_door", false);
+    }
+
+    public static void setPauseOnDriverDoor(Context c, boolean value) {
+        get(c).edit().putBoolean("pause_on_driver_door", value).apply();
+    }
+
+    public static boolean phoneMirror(Context c) {
+        return get(c).getBoolean("phone_mirror_enabled", false);
+    }
+
+    public static void setPhoneMirror(Context c, boolean value) {
+        get(c).edit().putBoolean("phone_mirror_enabled", value).apply();
+    }
+
+    public static int phoneMirrorSize(Context c) {
+        return Math.max(0, Math.min(100, get(c).getInt("phone_mirror_size", 70)));
+    }
+
+    public static void setPhoneMirrorSize(Context c, int value) {
+        get(c).edit().putInt("phone_mirror_size", Math.max(0, Math.min(100, value))).apply();
+    }
+
+    public static boolean phoneClipboard(Context c) {
+        return get(c).getBoolean("phone_clipboard", true);
+    }
+
+    public static void setPhoneClipboard(Context c, boolean value) {
+        get(c).edit().putBoolean("phone_clipboard", value).apply();
+    }
+
+    public static String phoneAlertSound(Context c) {
+        String id = get(c).getString("phone_alert_sound", "silk");
+        return id == null || id.isEmpty() ? "silk" : id;
+    }
+
+    public static void setPhoneAlertSound(Context c, String id) {
+        String value = id == null || id.isEmpty() ? "silk" : id;
+        get(c).edit().putString("phone_alert_sound", value).apply();
+    }
+
+    public static float phoneMirrorScale(Context c) {
+        return 0.55f + (phoneMirrorSize(c) / 100f) * 0.75f;
+    }
+
+    public static final String OPTIMIZE_SPEED_PROFILE = "speed-profile";
+    public static final String OPTIMIZE_SPEED = "speed";
+
+    public static String appsOptimizeMode(Context c) {
+        String mode = get(c).getString("apps_optimize_mode", OPTIMIZE_SPEED_PROFILE);
+        return OPTIMIZE_SPEED.equals(mode) ? OPTIMIZE_SPEED : OPTIMIZE_SPEED_PROFILE;
+    }
+
+    public static void setAppsOptimizeMode(Context c, String mode) {
+        String value = OPTIMIZE_SPEED.equals(mode) ? OPTIMIZE_SPEED : OPTIMIZE_SPEED_PROFILE;
+        get(c).edit().putString("apps_optimize_mode", value).apply();
     }
 }
 
