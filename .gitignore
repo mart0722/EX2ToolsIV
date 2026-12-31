@@ -26,6 +26,5 @@ belkaui/signing/*.jks
 *.ap_
 *.dex
 
-# Bundled vendor assets (not build outputs)
+# Bundled StarApps assets (not build outputs)
 !app/src/main/assets/starapps/*.apk
-!app/src/main/assets/connadaptor/*.apk

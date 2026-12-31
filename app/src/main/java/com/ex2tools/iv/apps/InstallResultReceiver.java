@@ -25,8 +25,6 @@ public final class InstallResultReceiver extends BroadcastReceiver {
         boolean restoreSteering = SteeringPatch.RESTORE.equals(mode);
         boolean steering = SteeringPatch.PACKAGE.equals(pkg)
                 && (restoreSteering || SteeringPatch.INSTALL.equals(mode));
-        boolean connadaptor = ConnAdaptorPatch.PACKAGE.equals(pkg)
-                && ConnAdaptorPatch.RESTORE.equals(mode);
         LogStore.add(c, "installer " + mode + " " + pkg + " status=" + status
                 + (message == null ? "" : " " + message));
 
@@ -41,7 +39,7 @@ public final class InstallResultReceiver extends BroadcastReceiver {
                     LogStore.add(c, "installer confirm start failed: " + t);
                 }
             }
-            if (steering || connadaptor) {
+            if (steering) {
                 int sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1);
                 if (sessionId >= 0) {
                     try {
@@ -69,13 +67,6 @@ public final class InstallResultReceiver extends BroadcastReceiver {
                 String reason = SteeringPatch.describeInstallFailure(c, status, message);
                 SteeringPatch.rememberFailure(reason);
                 Toast.makeText(c, reason, Toast.LENGTH_LONG).show();
-            }
-            AppsRepository.broadcastRefresh(c);
-            return;
-        }
-        if (connadaptor) {
-            if (ok) {
-                com.ex2tools.iv.service.MicToastSuppressor.apply(c);
             }
             AppsRepository.broadcastRefresh(c);
             return;
